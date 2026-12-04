@@ -380,6 +380,12 @@ uci_err_t uci_net_close_socket(uint8_t socket_id);
 
 /* Read incoming data from a socket.
  *
+ * Blocks until data is available, the connection is closed, or the
+ * read times out.  On success, returns UCI_SUCCESS and sets *bytes_read
+ * to the number of bytes read, or 0 at end-of-stream (peer closed).
+ * Returns UCI_ERR_TIMEOUT if no data arrives in time, or an error code
+ * on failure.
+ *
  * socket_id  - Socket handle.
  * buf        - Receives raw data from the socket.  No encoding
  *              conversion is performed.  When exchanging text

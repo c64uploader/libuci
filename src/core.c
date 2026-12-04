@@ -114,6 +114,7 @@ bool uci_last_status_ok(void) {
 uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
     uint8_t status;
     uint16_t poll_count = 0;
+    bool abort_sent = false;
 
     if (uci_base == 0) return UCI_ERR_NO_INTERFACE;
 
@@ -121,19 +122,31 @@ uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
         uci_reset();
     }
 
-    status = *(volatile uint8_t *)(uci_base + 0);
-    if (status == 0xFF) return UCI_ERR_LATCH;
-
-    do {
+    /* Recover to Idle before pushing a new command: clear any latched
+     * hardware error, accept stale LAST data, or abort an abandoned
+     * multi-block MORE stream. */
+    for (;;) {
         status = *(volatile uint8_t *)(uci_base + 0);
         if (status == 0xFF) return UCI_ERR_LATCH;
+        if (status & STAT_ERROR) {
+            *(volatile uint8_t *)(uci_base + 0) = CTL_CLR_ERR;
+        }
+        if ((status & STAT_STATE_BITS) == STAT_STATE_IDLE) {
+            break;
+        }
+        if ((status & STAT_STATE_BITS) == STAT_STATE_LAST) {
+            *(volatile uint8_t *)(uci_base + 0) = CTL_DATA_ACC;
+        } else if ((status & STAT_STATE_BITS) == STAT_STATE_MORE && !abort_sent) {
+            *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
+            abort_sent = true;
+        }
         poll_count++;
         if (poll_count > UCI_POLL_LIMIT) return UCI_ERR_TIMEOUT;
-        if ((status & STAT_STATE_BITS) != STAT_STATE_IDLE) {
+        {
             volatile uint16_t delay_c;
             for (delay_c = 0; delay_c < 250; delay_c++);
         }
-    } while ((status & STAT_STATE_BITS) != STAT_STATE_IDLE);
+    }
 
     uci_error_flag = false;
     uci_last_status_buf[0] = '\0';
