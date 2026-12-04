@@ -129,6 +129,27 @@ uci_err_t uci_net_close_socket(uint8_t socket_id) {
     return uci_execute_cmd(NULL, 0, NULL);
 }
 
+/* Parse the trailing errno from a "02,NO DATA: <errno>" status string.
+ * Returns 255 if no numeric errno is present. */
+static uint8_t parse_status_errno(const char *s) {
+    uint8_t val = 0;
+    bool found = false;
+    if (!s) return 255;
+    while (*s && *s != ':') s++;
+    if (*s != ':') return 255;
+    s++;
+    while (*s == ' ') s++;
+    while (*s >= '0' && *s <= '9') {
+        val = (uint8_t)(val * 10 + (uint8_t)(*s - '0'));
+        found = true;
+        s++;
+    }
+    return found ? val : 255;
+}
+
+/* lwIP errno for non-blocking empty receive ("02,NO DATA: 11") */
+#define LWIP_EWOULDBLOCK 11
+
 uci_err_t uci_net_read_socket(uint8_t socket_id, uint8_t *buf, uint16_t max_len, uint16_t *bytes_read) {
     uci_err_t res;
     uint16_t total_read;
@@ -157,14 +178,28 @@ uci_err_t uci_net_read_socket(uint8_t socket_id, uint8_t *buf, uint16_t max_len,
 
         if (res == UCI_ERR_STATUS) {
             uint8_t code = uci_last_status_code();
-            if (code == 2 && retries++ < 200) continue;
             /*
-             * Status 1 = "CONNECTION CLOSED BY HOST". The firmware may
-             * still include a final data payload in this same reply, so
-             * fall through to parse the length prefix instead of
-             * returning 0.
+             * Status 2 = "NO DATA: <errno>". Retry only on EWOULDBLOCK (11),
+             * meaning the socket is open with no data queued yet. Other
+             * errnos (such as 9 = EBADF on a closed socket) fail immediately.
              */
-            if (code != 1) { if (bytes_read) *bytes_read = 0; return res; }
+            if (code == 2 && parse_status_errno(uci_last_status()) == LWIP_EWOULDBLOCK) {
+                if (retries++ < 200) continue;
+                if (bytes_read) *bytes_read = 0;
+                return UCI_ERR_TIMEOUT;
+            }
+            /*
+             * Status 1 = "CONNECTION CLOSED BY HOST" (TCP EOF). The firmware
+             * has already closed the socket and returns 0 payload bytes.
+             * Report clean EOF (UCI_SUCCESS, *bytes_read = 0) with no error.
+             */
+            if (code == 1) {
+                uci_error_flag = false;
+                if (bytes_read) *bytes_read = 0;
+                return UCI_SUCCESS;
+            }
+            if (bytes_read) *bytes_read = 0;
+            return res;
         } else if (res != UCI_SUCCESS) {
             if (bytes_read) *bytes_read = 0;
             return res;
