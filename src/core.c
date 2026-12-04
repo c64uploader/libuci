@@ -38,6 +38,56 @@ static uint8_t uci_parse_text_status_code(const char *status) {
     return (uint8_t)((status[0] - '0') * 10 + (status[1] - '0'));
 }
 
+/* CIA1 Time-Of-Day wall-clock timer (IRQ-free, turbo-safe) */
+
+#define CIA1_TOD_10TH (*(volatile uint8_t *)0xDC08)
+#define CIA1_TOD_SEC  (*(volatile uint8_t *)0xDC09)
+#define CIA1_CRB      (*(volatile uint8_t *)0xDC0F)
+
+static uint8_t bcd_next_sec(uint8_t bcd) {
+    if ((bcd & 0x0F) < 9) {
+        return (uint8_t)(bcd + 1);
+    }
+    bcd = (uint8_t)((bcd & 0xF0) + 0x10);
+    return (bcd >= 0x60) ? 0x00 : bcd;
+}
+
+void uci_timer_start(uci_timer_t *t, uint8_t limit_secs) {
+    /* Writing TOD_10TH starts a stopped clock without zeroing a running one.
+     * Skip if CRB bit 7 is set (alarm-write mode). */
+    if ((CIA1_CRB & 0x80) == 0) {
+        CIA1_TOD_10TH = CIA1_TOD_10TH;
+    }
+    /* Reading TOD_10TH first unlatches TOD_SEC if anything read TOD_HR. */
+    (void)CIA1_TOD_10TH;
+    t->last_sec = CIA1_TOD_SEC;
+    t->elapsed_secs = 0;
+    t->limit_secs = limit_secs;
+    t->fallback = 0;
+}
+
+bool uci_timer_expired(uci_timer_t *t) {
+    uint8_t sec;
+    (void)CIA1_TOD_10TH;
+    sec = CIA1_TOD_SEC;
+
+    if (sec != t->last_sec) {
+        uint8_t steps = 0;
+        while (t->last_sec != sec && steps < 60) {
+            t->last_sec = bcd_next_sec(t->last_sec);
+            if (t->elapsed_secs < 255) t->elapsed_secs++;
+            steps++;
+        }
+        t->last_sec = sec;
+        t->fallback = 0;
+    } else {
+        if (++t->fallback >= UCI_POLL_LIMIT) {
+            return true;
+        }
+    }
+    return (t->elapsed_secs >= t->limit_secs);
+}
+
 /* Core API */
 
 uci_err_t uci_init(void) {
@@ -65,21 +115,22 @@ uint16_t uci_get_base(void) {
 }
 
 void uci_reset(void) {
-    uint16_t poll_count;
+    uci_timer_t timer;
     uint8_t status;
     if (uci_base == 0) return;
 
     *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
 
-    poll_count = 0;
+    uci_timer_start(&timer, UCI_CMD_TIMEOUT_SECS);
     do {
         status = *(volatile uint8_t *)(uci_base + 0);
         if (status == 0xFF) break;
-        poll_count++;
-        if (poll_count > UCI_POLL_LIMIT) break;
         if ((status & STAT_STATE_BITS) != STAT_STATE_IDLE) {
-            volatile uint16_t delay_c;
-            for (delay_c = 0; delay_c < 250; delay_c++);
+            if (uci_timer_expired(&timer)) break;
+            {
+                volatile uint16_t delay_c;
+                for (delay_c = 0; delay_c < 250; delay_c++);
+            }
         }
     } while ((status & STAT_STATE_BITS) != STAT_STATE_IDLE);
 
@@ -113,7 +164,7 @@ bool uci_last_status_ok(void) {
 
 uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
     uint8_t status;
-    uint16_t poll_count = 0;
+    uci_timer_t timer;
     bool abort_sent = false;
 
     if (uci_base == 0) return UCI_ERR_NO_INTERFACE;
@@ -125,6 +176,7 @@ uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
     /* Recover to Idle before pushing a new command: clear any latched
      * hardware error, accept stale LAST data, or abort an abandoned
      * multi-block MORE stream. */
+    uci_timer_start(&timer, UCI_CMD_TIMEOUT_SECS);
     for (;;) {
         status = *(volatile uint8_t *)(uci_base + 0);
         if (status == 0xFF) return UCI_ERR_LATCH;
@@ -140,8 +192,7 @@ uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
             *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
             abort_sent = true;
         }
-        poll_count++;
-        if (poll_count > UCI_POLL_LIMIT) return UCI_ERR_TIMEOUT;
+        if (uci_timer_expired(&timer)) return UCI_ERR_TIMEOUT;
         {
             volatile uint16_t delay_c;
             for (delay_c = 0; delay_c < 250; delay_c++);
@@ -183,7 +234,7 @@ static uci_err_t uci_execute_cmd_v_common(uci_iov_t *iovs, uint8_t iov_count,
                                           uint16_t *total_read, bool check_text_status) {
     uint8_t status;
     uint8_t state;
-    uint16_t poll_count;
+    uci_timer_t timer;
     uint8_t cur_iov = 0;
     uint16_t iov_off = 0;
     uint16_t got = 0;
@@ -193,14 +244,17 @@ static uci_err_t uci_execute_cmd_v_common(uci_iov_t *iovs, uint8_t iov_count,
     *(volatile uint8_t *)(uci_base + 0) = CTL_PUSH_CMD;
 
     while (1) {
-        poll_count = 0;
+        uci_timer_start(&timer, UCI_CMD_TIMEOUT_SECS);
         do {
-            volatile uint16_t delay_c;
             status = *(volatile uint8_t *)(uci_base + 0);
             if (status == 0xFF) return UCI_ERR_LATCH;
-            poll_count++;
-            if (poll_count > UCI_POLL_LIMIT) return UCI_ERR_TIMEOUT;
-            for (delay_c = 0; delay_c < 250; delay_c++);
+            if ((status & STAT_STATE_BITS) == STAT_STATE_BUSY) {
+                if (uci_timer_expired(&timer)) return UCI_ERR_TIMEOUT;
+                {
+                    volatile uint16_t delay_c;
+                    for (delay_c = 0; delay_c < 250; delay_c++);
+                }
+            }
         } while ((status & STAT_STATE_BITS) == STAT_STATE_BUSY);
 
         if (status & STAT_ERROR) {

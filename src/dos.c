@@ -159,7 +159,7 @@ uci_err_t uci_dos_open_dir(void) {
 
 uci_err_t uci_dos_read_dir(uint8_t *attrib, char *filename_buf, uint16_t max_len) {
     uint8_t status;
-    uint16_t poll_count;
+    uci_timer_t timer;
     uint16_t bytes_read = 0;
     uci_err_t res;
     uint8_t ch;
@@ -184,7 +184,7 @@ uci_err_t uci_dos_read_dir(uint8_t *attrib, char *filename_buf, uint16_t max_len
         *(volatile uint8_t *)(uci_base + 0) = CTL_DATA_ACC;
     }
 
-    poll_count = 0;
+    uci_timer_start(&timer, UCI_CMD_TIMEOUT_SECS);
     do {
         status = *(volatile uint8_t *)(uci_base + 0);
         if (status == 0xFF) {
@@ -192,15 +192,16 @@ uci_err_t uci_dos_read_dir(uint8_t *attrib, char *filename_buf, uint16_t max_len
             uci_dir_stream_active = false;
             return UCI_ERR_LATCH;
         }
-        poll_count++;
-        if (poll_count > UCI_POLL_LIMIT) {
-            dir_state = DIR_IDLE;
-            uci_dir_stream_active = false;
-            return UCI_ERR_TIMEOUT;
-        }
         if ((status & STAT_STATE_BITS) == STAT_STATE_BUSY) {
-            volatile uint16_t delay_c;
-            for (delay_c = 0; delay_c < 250; delay_c++);
+            if (uci_timer_expired(&timer)) {
+                dir_state = DIR_IDLE;
+                uci_dir_stream_active = false;
+                return UCI_ERR_TIMEOUT;
+            }
+            {
+                volatile uint16_t delay_c;
+                for (delay_c = 0; delay_c < 250; delay_c++);
+            }
         }
     } while ((status & STAT_STATE_BITS) == STAT_STATE_BUSY);
 

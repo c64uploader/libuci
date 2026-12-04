@@ -154,16 +154,16 @@ uci_err_t uci_net_read_socket(uint8_t socket_id, uint8_t *buf, uint16_t max_len,
     uci_err_t res;
     uint16_t total_read;
     uint16_t actual_len;
-    uint8_t retries;
+    uci_timer_t timer;
     uint8_t hdr[2];
     uci_iov_t iovs[2];
 
     if (max_len == 0) return UCI_ERR_PARAM;
-    retries = 0;
 
     iovs[0].buf = hdr;  iovs[0].cap = 2;
     iovs[1].buf = buf;  iovs[1].cap = max_len;
 
+    uci_timer_start(&timer, UCI_READ_TIMEOUT_SECS);
     while (1) {
         res = uci_start_cmd(UCI_TARGET_NETWORK, NET_CMD_READ);
         if (res != UCI_SUCCESS) { if (bytes_read) *bytes_read = 0; return res; }
@@ -184,7 +184,7 @@ uci_err_t uci_net_read_socket(uint8_t socket_id, uint8_t *buf, uint16_t max_len,
              * errnos (such as 9 = EBADF on a closed socket) fail immediately.
              */
             if (code == 2 && parse_status_errno(uci_last_status()) == LWIP_EWOULDBLOCK) {
-                if (retries++ < 200) continue;
+                if (!uci_timer_expired(&timer)) continue;
                 if (bytes_read) *bytes_read = 0;
                 return UCI_ERR_TIMEOUT;
             }

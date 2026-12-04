@@ -45,7 +45,21 @@ extern bool     uci_dir_stream_active;
 #define STAT_STAT_AV    0x40
 #define STAT_DATA_AV    0x80
 
-#define UCI_POLL_LIMIT  60000U
+#define UCI_POLL_LIMIT        60000U
+#define UCI_CMD_TIMEOUT_SECS  20
+#define UCI_READ_TIMEOUT_SECS 10
+
+/* Wall-clock timeout helper backed by CIA1 TOD ($DC08-$DC09) with a
+ * fallback iteration cap if TOD is not ticking. */
+typedef struct {
+    uint8_t  last_sec;
+    uint8_t  elapsed_secs;
+    uint8_t  limit_secs;
+    uint16_t fallback;
+} uci_timer_t;
+
+void uci_timer_start(uci_timer_t *t, uint8_t limit_secs);
+bool uci_timer_expired(uci_timer_t *t);
 
 /* Low-level handshake - implemented in core.c */
 
