@@ -79,16 +79,11 @@ uci_err_t uci_dos_read(uint8_t *buf, uint16_t len, uint16_t *bytes_read) {
 }
 
 uci_err_t uci_dos_write(const uint8_t *buf, uint16_t len) {
-    uci_err_t res;
-    res = uci_start_cmd(UCI_TARGET_DOS, DOS_CMD_WRITE_DATA);
-    if (res != UCI_SUCCESS) return res;
     /* Bytes 2-3 of DOS_CMD_WRITE_DATA are unused by the firmware (the
        payload length is implicit from the command packet length).  They
        are sent as zero for protocol symmetry with DOS_CMD_READ_DATA. */
-    uci_write_cmd_byte(0x00);
-    uci_write_cmd_byte(0x00);
-    uci_write_cmd_bytes(buf, len);
-    return uci_execute_cmd(NULL, 0, NULL);
+    return uci_write_data_cmd(UCI_TARGET_DOS, DOS_CMD_WRITE_DATA,
+                              0x00, 0x00, buf, len);
 }
 
 uci_err_t uci_dos_seek(uint32_t offset) {

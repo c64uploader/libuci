@@ -46,6 +46,10 @@ extern bool     uci_dir_stream_active;
 #define STAT_STAT_AV    0x40
 #define STAT_DATA_AV    0x80
 
+/* The device drops whatever is written past the first 895 command bytes. */
+#define UCI_CMD_BUF_MAX       895U
+#define UCI_CMD_DATA_MAX      (UCI_CMD_BUF_MAX - 4U) /* target, command, two parameters */
+
 #define UCI_POLL_LIMIT        60000U
 #define UCI_CMD_TIMEOUT_SECS  20
 #define UCI_READ_TIMEOUT_SECS 10
@@ -68,6 +72,9 @@ uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd);
 void      uci_write_cmd_byte(uint8_t byte);
 void      uci_write_cmd_bytes(const uint8_t *buf, uint16_t len);
 void      uci_write_cstr(const char *str);
+uci_err_t uci_write_data_cmd(uci_target_id_t target, uint8_t cmd,
+                             uint8_t param0, uint8_t param1,
+                             const uint8_t *buf, uint16_t len);
 
 /* Scatter/gather reply routing */
 

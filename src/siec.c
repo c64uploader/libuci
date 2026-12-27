@@ -197,16 +197,8 @@ uci_err_t uci_siec_chkin(uci_sec_addr_t sec_addr, uint8_t *prefetch,
 }
 
 uci_err_t uci_siec_chkout(uci_sec_addr_t sec_addr, const uint8_t *data, uint16_t len) {
-    uci_err_t res;
-
-    res = uci_start_cmd(UCI_TARGET_SOFTIEC, SIEC_CMD_CHKOUT);
-    if (res != UCI_SUCCESS) return res;
-    uci_write_cmd_byte((uint8_t)sec_addr);
-    uci_write_cmd_byte(0x00); /* unused */
-    if (data && len > 0) {
-        uci_write_cmd_bytes(data, len);
-    }
-    return uci_execute_cmd(NULL, 0, NULL);
+    return uci_write_data_cmd(UCI_TARGET_SOFTIEC, SIEC_CMD_CHKOUT,
+                              (uint8_t)sec_addr, 0x00, data, len);
 }
 
 uci_err_t uci_siec_load_mount_su(uci_sec_addr_t sec_addr, bool verify, uint16_t load_addr,

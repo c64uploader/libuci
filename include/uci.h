@@ -201,7 +201,8 @@ uci_err_t uci_dos_read(uint8_t *buf, uint16_t len, uint16_t *bytes_read);
  * buf - Raw file data.  No encoding conversion is performed.
  *       When exchanging text files with other systems, be aware
  *       of their expected encoding.
- * len - Number of bytes to write.
+ * len - Number of bytes to write. Any length is supported.
+ *       On error, an earlier part of the data may already be written.
  */
 uci_err_t uci_dos_write(const uint8_t *buf, uint16_t len);
 
@@ -403,7 +404,8 @@ uci_err_t uci_net_read_socket(uint8_t socket_id, uint8_t *buf, uint16_t max_len,
  *                 performed.  When exchanging text with a remote
  *                 endpoint, be aware of the expected encoding.
  * len           - Number of bytes to send.
- * bytes_written - Receives actual number of bytes sent.
+ * bytes_written - Receives actual number of bytes sent. One call sends at
+ *                 most 892 bytes; check this value before sending more.
  */
 uci_err_t uci_net_write_socket(uint8_t socket_id, const uint8_t *buf, uint16_t len, uint16_t *bytes_written);
 
@@ -580,7 +582,8 @@ uci_err_t uci_siec_chkin(uci_sec_addr_t sec_addr, uint8_t *prefetch,
  *
  * sec_addr - Secondary address from uci_siec_open.
  * data     - Data to write (may be NULL if len is 0).
- * len      - Number of bytes to write.
+ * len      - Number of bytes to write. Any length is supported. On error,
+ *            an earlier part of the data may already be written.
  */
 uci_err_t uci_siec_chkout(uci_sec_addr_t sec_addr, const uint8_t *data, uint16_t len);
 

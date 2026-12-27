@@ -242,6 +242,28 @@ void uci_write_cstr(const char *str) {
     *(volatile uint8_t *)(uci_base + 1) = 0;
 }
 
+uci_err_t uci_write_data_cmd(uci_target_id_t target, uint8_t cmd,
+                             uint8_t param0, uint8_t param1,
+                             const uint8_t *buf, uint16_t len) {
+    uci_err_t res;
+    uint16_t chunk;
+
+    do {
+        chunk = (len > UCI_CMD_DATA_MAX) ? UCI_CMD_DATA_MAX : len;
+        res = uci_start_cmd(target, cmd);
+        if (res != UCI_SUCCESS) return res;
+        uci_write_cmd_byte(param0);
+        uci_write_cmd_byte(param1);
+        uci_write_cmd_bytes(buf, chunk);
+        res = uci_execute_cmd(NULL, 0, NULL);
+        if (res != UCI_SUCCESS) return res;
+        buf += chunk;
+        len -= chunk;
+    } while (len > 0);
+
+    return UCI_SUCCESS;
+}
+
 /* Common protocol engine.  Scatters reply bytes into iovs[0..iov_count-1];
  * each iovec receives up to its cap bytes (buf==NULL discards).  Bytes
  * beyond the last iovec are consumed and discarded.  total_read reports
