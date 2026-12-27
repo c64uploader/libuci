@@ -135,7 +135,30 @@ func waitForSignal(ctx context.Context, t *testing.T, client *ultimate.Client) (
 
 // helpers
 
-func deleteDeviceFile(path string) error {
+func deleteDeviceFile(path string) error { return ftpDelete("DELE", path) }
+
+func deleteDeviceDir(path string) error { return ftpDelete("RMD", path) }
+
+func createDeviceDir(path string) error { return ftpCommand(257, "MKD", path) }
+
+// ftpDelete ignores a missing file or directory.
+func ftpDelete(command, path string) error {
+	err := ftpCommand(250, command, path)
+	if err == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, infoErr := testClient.Files.Info(ctx, path)
+	var apiErr *ultimate.APIError
+	if errors.As(infoErr, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
+		return nil
+	}
+	return err
+}
+
+// ftpCommand logs in and runs one command that takes a path.
+func ftpCommand(code int, command, path string) error {
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort(getDeviceAddress(), "21"), 5*time.Second)
 	if err != nil {
 		return fmt.Errorf("connect FTP: %w", err)
@@ -165,21 +188,11 @@ func deleteDeviceFile(path string) error {
 	if _, _, err := ftp.ReadResponse(230); err != nil {
 		return fmt.Errorf("FTP login: %w", err)
 	}
-	if err := ftp.PrintfLine("DELE %s", path); err != nil {
-		return fmt.Errorf("send FTP delete: %w", err)
+	if err := ftp.PrintfLine("%s %s", command, path); err != nil {
+		return fmt.Errorf("send FTP %s: %w", command, err)
 	}
-	if _, _, err := ftp.ReadResponse(250); err != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_, infoErr := testClient.Files.Info(ctx, path)
-		if infoErr == nil {
-			return fmt.Errorf("FTP could not delete %s and file still exists", path)
-		}
-		var apiErr *ultimate.APIError
-		if errors.As(infoErr, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
-			return nil
-		}
-		return fmt.Errorf("FTP delete %s: %w", path, err)
+	if _, _, err := ftp.ReadResponse(code); err != nil {
+		return fmt.Errorf("FTP %s %s: %w", command, path, err)
 	}
 	return nil
 }

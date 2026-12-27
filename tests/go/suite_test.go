@@ -2,6 +2,7 @@ package libuci_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -192,22 +193,57 @@ func TestSoftIEC(t *testing.T) {
 	t.Run("ChkoutChrout", func(t *testing.T) {
 		runC64Test(t, "test_siec_chkout_chrout.prg", setupSoftIECFile("UCITESTOUT.SEQ"))
 	})
+	t.Run("Directory", func(t *testing.T) { runC64Test(t, "test_siec_dir.prg", setupSoftIECDir) })
 }
 
 func setupSoftIECFile(name string) func(*testing.T) ([]byte, func()) {
 	return func(t *testing.T) ([]byte, func()) {
-		root, err := softIECPath(setupCtx(t))
-		if err != nil {
-			t.Fatalf("get IEC Drive: %v", err)
+		return setupSoftIEC(t, []string{name})
+	}
+}
+
+func setupSoftIECDir(t *testing.T) ([]byte, func()) {
+	names := make([]string, 40)
+	for i := range names {
+		names[i] = fmt.Sprintf("UCITEST%02d.PRG", i)
+	}
+	input, cleanup := setupSoftIEC(t, names)
+	root, err := softIECPath(setupCtx(t))
+	if err != nil {
+		t.Fatalf("get IEC Drive: %v", err)
+	}
+	dir := path.Join(root, "UCITESTDIR")
+	if err := deleteDeviceDir(dir); err != nil {
+		t.Fatalf("clean up directory: %v", err)
+	}
+	if err := createDeviceDir(dir); err != nil {
+		t.Fatalf("create directory: %v", err)
+	}
+	return input, func() {
+		cleanup()
+		if err := deleteDeviceDir(dir); err != nil {
+			t.Errorf("clean up directory: %v", err)
 		}
-		if root == "" {
-			t.Skip("SoftIEC drive is disabled")
-		}
+	}
+}
+
+func setupSoftIEC(t *testing.T, names []string) ([]byte, func()) {
+	root, err := softIECPath(setupCtx(t))
+	if err != nil {
+		t.Fatalf("get IEC Drive: %v", err)
+	}
+	if root == "" {
+		t.Skip("SoftIEC drive is disabled")
+	}
+	for _, name := range names {
 		file := path.Join(root, name)
 		if err := deleteDeviceFile(file); err != nil {
 			t.Fatalf("clean up %s: %v", name, err)
 		}
-		return nil, func() {
+	}
+	return nil, func() {
+		for _, name := range names {
+			file := path.Join(root, name)
 			if err := deleteDeviceFile(file); err != nil {
 				t.Errorf("clean up %s: %v", name, err)
 			}

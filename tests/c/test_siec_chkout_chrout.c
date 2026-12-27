@@ -9,11 +9,14 @@
 #define DATA_LEN 1100
 
 static uint8_t test_data[DATA_LEN];
-static uint8_t read_buf[DATA_LEN];
+static uint8_t read_buf[512];
+static const uint16_t read_sizes[] = { 17, 32, 100, 512 };
 
 int main(void) {
     uint16_t i;
     uint16_t bytes_read;
+    uint16_t total_read;
+    uint8_t run;
     uint8_t _res;
     char fname[24];
 
@@ -29,13 +32,20 @@ int main(void) {
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_EQ(uci_siec_close(1), UCI_SUCCESS);
 
-    _res = uci_siec_open(2, uci_s_au(fname, "UCITESTOUT"));
-    CHECK_EQ(_res, UCI_SUCCESS);
-    _res = uci_siec_chkin(2, read_buf, sizeof(read_buf), &bytes_read);
-    CHECK_EQ(_res, UCI_SUCCESS);
-    CHECK_EQ(bytes_read, DATA_LEN);
-    CHECK(memcmp(read_buf, test_data, DATA_LEN) == 0, "DATA MISMATCH");
-    CHECK_EQ(uci_siec_close(2), UCI_SUCCESS);
+    for (run = 0; run < 4; run++) {
+        total_read = 0;
+        _res = uci_siec_open(2, uci_s_au(fname, "UCITESTOUT"));
+        CHECK_EQ(_res, UCI_SUCCESS);
+        do {
+            _res = uci_siec_chkin(2, read_buf, read_sizes[run], &bytes_read);
+            CHECK_EQ(_res, UCI_SUCCESS);
+            CHECK(memcmp(read_buf, test_data + total_read, bytes_read) == 0,
+                  "DATA MISMATCH");
+            total_read += bytes_read;
+        } while (bytes_read != 0);
+        CHECK_EQ(total_read, DATA_LEN);
+        CHECK_EQ(uci_siec_close(2), UCI_SUCCESS);
+    }
 
     PASS();
 }

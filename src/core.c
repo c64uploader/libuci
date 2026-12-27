@@ -198,11 +198,11 @@ uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
         if (status & STAT_ERROR) {
             *(volatile uint8_t *)(uci_base + 0) = CTL_CLR_ERR;
         }
-        if (!(status & STAT_ABORT_PENDING) &&
-            (status & STAT_STATE_BITS) == STAT_STATE_IDLE) {
+        if (status & STAT_ABORT_PENDING) {
+            /* Accepting data now would discard what the abort keeps. */
+        } else if ((status & STAT_STATE_BITS) == STAT_STATE_IDLE) {
             break;
-        }
-        if ((status & STAT_STATE_BITS) == STAT_STATE_LAST) {
+        } else if ((status & STAT_STATE_BITS) == STAT_STATE_LAST) {
             *(volatile uint8_t *)(uci_base + 0) = CTL_DATA_ACC;
         } else if ((status & STAT_STATE_BITS) == STAT_STATE_MORE && !abort_sent) {
             *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
@@ -267,9 +267,11 @@ uci_err_t uci_write_data_cmd(uci_target_id_t target, uint8_t cmd,
 /* Common protocol engine.  Scatters reply bytes into iovs[0..iov_count-1];
  * each iovec receives up to its cap bytes (buf==NULL discards).  Bytes
  * beyond the last iovec are consumed and discarded.  total_read reports
- * the full number of bytes consumed from the firmware. */
+ * the full number of bytes consumed from the firmware. With limit_read,
+ * stop at the first iovec's cap and leave the rest for another command. */
 static uci_err_t uci_execute_cmd_v_common(uci_iov_t *iovs, uint8_t iov_count,
-                                          uint16_t *total_read, bool check_text_status) {
+                                          uint16_t *total_read, bool check_text_status,
+                                          bool limit_read) {
     uint8_t status;
     uint8_t state;
     uci_timer_t timer;
@@ -315,7 +317,8 @@ static uci_err_t uci_execute_cmd_v_common(uci_iov_t *iovs, uint8_t iov_count,
         if (state == STAT_STATE_MORE || state == STAT_STATE_LAST) {
             uint16_t block_read = 0;
             while (block_read < UCI_REPLY_BUF_MAX &&
-                   (*(volatile uint8_t *)(uci_base + 0) & STAT_DATA_AV)) {
+                   (*(volatile uint8_t *)(uci_base + 0) & STAT_DATA_AV) &&
+                   (!limit_read || got < iovs[0].cap)) {
                 uint8_t r_byte = *(volatile uint8_t *)(uci_base + 2);
                 block_read++;
                 /* Advance past full iovecs */
@@ -331,6 +334,11 @@ static uci_err_t uci_execute_cmd_v_common(uci_iov_t *iovs, uint8_t iov_count,
                 }
                 /* else: iovecs exhausted, byte already drained by volatile read above */
                 got++;
+            }
+            if (limit_read && got >= iovs[0].cap &&
+                (*(volatile uint8_t *)(uci_base + 0) & STAT_DATA_AV)) {
+                *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
+                break;
             }
             *(volatile uint8_t *)(uci_base + 0) = CTL_DATA_ACC;
             if (state == STAT_STATE_LAST) {
@@ -364,7 +372,7 @@ uci_err_t uci_execute_cmd(uint8_t *reply_buf, uint16_t reply_max, uint16_t *repl
     uint16_t total;
     uci_err_t res;
     iov.buf = reply_buf;  iov.cap = reply_max;
-    res = uci_execute_cmd_v_common(&iov, 1, &total, true);
+    res = uci_execute_cmd_v_common(&iov, 1, &total, true, false);
     if (reply_len) {
         uint16_t n = (total <= reply_max) ? total : reply_max;
         *reply_len = n;
@@ -377,7 +385,7 @@ uci_err_t uci_execute_cmd_raw(uint8_t *reply_buf, uint16_t reply_max, uint16_t *
     uint16_t total;
     uci_err_t res;
     iov.buf = reply_buf;  iov.cap = reply_max;
-    res = uci_execute_cmd_v_common(&iov, 1, &total, false);
+    res = uci_execute_cmd_v_common(&iov, 1, &total, false, false);
     if (reply_len) {
         uint16_t n = (total <= reply_max) ? total : reply_max;
         *reply_len = n;
@@ -385,10 +393,22 @@ uci_err_t uci_execute_cmd_raw(uint8_t *reply_buf, uint16_t reply_max, uint16_t *
     return res;
 }
 
+uci_err_t uci_execute_cmd_raw_limit(uint8_t *reply_buf, uint16_t reply_max,
+                                    uint16_t *reply_len) {
+    uci_iov_t iov;
+    uint16_t total;
+    uci_err_t res;
+    iov.buf = reply_buf;
+    iov.cap = reply_max;
+    res = uci_execute_cmd_v_common(&iov, 1, &total, false, true);
+    if (reply_len) *reply_len = total;
+    return res;
+}
+
 uci_err_t uci_execute_cmd_v(uci_iov_t *iovs, uint8_t iov_count, uint16_t *total_read) {
-    return uci_execute_cmd_v_common(iovs, iov_count, total_read, true);
+    return uci_execute_cmd_v_common(iovs, iov_count, total_read, true, false);
 }
 
 uci_err_t uci_execute_cmd_v_raw(uci_iov_t *iovs, uint8_t iov_count, uint16_t *total_read) {
-    return uci_execute_cmd_v_common(iovs, iov_count, total_read, false);
+    return uci_execute_cmd_v_common(iovs, iov_count, total_read, false, false);
 }

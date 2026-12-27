@@ -100,6 +100,11 @@ uci_err_t uci_execute_cmd(uint8_t *reply_buf, uint16_t reply_max, uint16_t *repl
  * uci_last_status_buf. */
 uci_err_t uci_execute_cmd_raw(uint8_t *reply_buf, uint16_t reply_max, uint16_t *reply_len);
 
+/* Like uci_execute_cmd_raw, but stops when reply_buf is full and leaves the
+ * rest of the reply for the next command. */
+uci_err_t uci_execute_cmd_raw_limit(uint8_t *reply_buf, uint16_t reply_max,
+                                    uint16_t *reply_len);
+
 /* Vector execute: scatter reply bytes into iovs[0..iov_count-1].
  * Each iovec receives up to its cap bytes (buf==NULL discards).  Bytes
  * beyond the last iovec are consumed and discarded.  total_read reports

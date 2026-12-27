@@ -496,7 +496,7 @@ uci_err_t uci_siec_identify(char *buf, uint16_t max_len);
 
 /* High-level SoftIEC Directory Listing */
 
-/* Open directory listing on a virtual drive (or default drive if UCI_DRIVE_DEFAULT). */
+/* Open the directory listing. There is one SoftIEC drive, so drive_id is unused. */
 uci_err_t uci_siec_open_dir(uci_drive_t drive_id);
 
 /* Read next directory entry.
@@ -569,12 +569,13 @@ uci_err_t uci_siec_open(uci_sec_addr_t sec_addr, const char *filename);
  */
 uci_err_t uci_siec_close(uci_sec_addr_t sec_addr);
 
-/* Start reading from a file opened with sec_addr.  Also grabs the first bytes.
+/* Read up to prefetch_max bytes from a file opened with sec_addr.
+ * Call again to continue reading; prefetch_len 0 means the end was reached.
  *
  * sec_addr     - Secondary address from uci_siec_open.
- * prefetch     - Receives first bytes of file data.
- * prefetch_max - Size of prefetch buffer.
- * prefetch_len - Receives actual number of prefetch bytes.
+ * prefetch     - Receives file data.
+ * prefetch_max - Size of prefetch buffer, must be non-zero.
+ * prefetch_len - Receives actual number of bytes.
  */
 uci_err_t uci_siec_chkin(uci_sec_addr_t sec_addr, uint8_t *prefetch,
                         uint16_t prefetch_max, uint16_t *prefetch_len);

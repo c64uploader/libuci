@@ -186,13 +186,14 @@ uci_err_t uci_siec_chkin(uci_sec_addr_t sec_addr, uint8_t *prefetch,
     uci_err_t res;
 
     if (prefetch_len) *prefetch_len = 0;
+    if (prefetch_max == 0) return UCI_ERR_PARAM;
 
     res = uci_start_cmd(UCI_TARGET_SOFTIEC, SIEC_CMD_CHKIN);
     if (res != UCI_SUCCESS) return res;
     uci_write_cmd_byte((uint8_t)sec_addr);
     uci_write_cmd_byte(0x00); /* unused */
 
-    res = uci_execute_cmd_raw(prefetch, prefetch_max, &reply_len);
+    res = uci_execute_cmd_raw_limit(prefetch, prefetch_max, &reply_len);
     if (res != UCI_SUCCESS) return res;
     res = siec_status_to_error();
     if (res != UCI_SUCCESS) return res;
@@ -254,59 +255,58 @@ uci_err_t uci_siec_load_mount_ex(uci_sec_addr_t sec_addr, bool verify, uint16_t 
 
 /* High-level SoftIEC Directory Listing */
 
-static uint8_t siec_dir_buf[512];
-static uint16_t siec_dir_len;
-static uint16_t siec_dir_ofs;
-
 uci_err_t uci_siec_open_dir(uci_drive_t drive_id) {
+    uint8_t title[32];
+    uint16_t len;
     uci_err_t res;
     (void)drive_id;
 
     res = uci_siec_open(UCI_SEC_DIR, "$");
     if (res != UCI_SUCCESS) return res;
 
-    res = uci_siec_chkin(UCI_SEC_DIR, siec_dir_buf, sizeof(siec_dir_buf), &siec_dir_len);
-    if (res != UCI_SUCCESS) {
+    res = uci_siec_chkin(UCI_SEC_DIR, title, sizeof(title), &len);
+    if (res != UCI_SUCCESS || len != sizeof(title)) {
         uci_siec_close(UCI_SEC_DIR);
-        return res;
+        return (res != UCI_SUCCESS) ? res : UCI_ERR_HARDWARE;
     }
-
-    siec_dir_ofs = 32;
     return UCI_SUCCESS;
 }
 
 uci_err_t uci_siec_read_dir(uci_dir_entry_t *entry) {
-    uint8_t i, j;
+    uint8_t raw[32];
+    uint16_t len;
+    uint8_t start, end, i;
+    uci_err_t res;
+
     if (!entry) return UCI_ERR_PARAM;
 
-    while (siec_dir_ofs + 31 < siec_dir_len) {
-        uint16_t cur_ofs = siec_dir_ofs;
-        siec_dir_ofs += 32;
+    res = uci_siec_chkin(UCI_SEC_DIR, raw, sizeof(raw), &len);
+    if (res != UCI_SUCCESS) return res;
+    if (len == 0) return UCI_ERR_END_OF_LISTING;
+    if (len != sizeof(raw)) return UCI_ERR_HARDWARE;
 
-        if (siec_dir_buf[cur_ofs] == 0x00 && siec_dir_buf[cur_ofs + 1] == 0x00) {
-            continue;
-        }
+    start = 0;
+    while (start < sizeof(raw) && raw[start] != '"') start++;
+    if (start == sizeof(raw)) return UCI_ERR_END_OF_LISTING;
+    start++;
+    end = start;
+    while (end < sizeof(raw) && raw[end] != '"') end++;
+    if (end == sizeof(raw)) return UCI_ERR_HARDWARE;
 
-        entry->blocks = (uint16_t)siec_dir_buf[cur_ofs] | ((uint16_t)siec_dir_buf[cur_ofs + 1] << 8);
+    entry->blocks = (uint16_t)raw[2] | ((uint16_t)raw[3] << 8);
+    memcpy(entry->filename, raw + start, end - start);
+    entry->filename[end - start] = '\0';
 
-        for (i = 0; i < 16 && (cur_ofs + 2 + i < siec_dir_len); i++) {
-            uint8_t b = siec_dir_buf[cur_ofs + 2 + i];
-            if (b == 0xA0) break;
-            entry->filename[i] = (char)b;
-        }
-        entry->filename[i] = '\0';
-
-        for (j = 0; j < 3 && (cur_ofs + 18 + j < siec_dir_len); j++) {
-            entry->type[j] = (char)siec_dir_buf[cur_ofs + 18 + j];
-        }
-        entry->type[j] = '\0';
-
-        entry->is_dir = (entry->type[0] == 'D' && entry->type[1] == 'I' && entry->type[2] == 'R');
-
-        return UCI_SUCCESS;
-    }
-
-    return UCI_ERR_END_OF_LISTING;
+    i = (uint8_t)(end + 1);
+    while (i < sizeof(raw) &&
+           (raw[i] == ' ' || raw[i] == '*')) i++;
+    if (i + 3 > sizeof(raw)) return UCI_ERR_HARDWARE;
+    memcpy(entry->type, raw + i, 3);
+    entry->type[3] = '\0';
+    entry->is_dir = (entry->type[0] == 0x44 &&
+                     entry->type[1] == 0x49 &&
+                     entry->type[2] == 0x52);
+    return UCI_SUCCESS;
 }
 
 uci_err_t uci_siec_close_dir(void) {
