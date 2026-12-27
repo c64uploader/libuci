@@ -11,6 +11,7 @@ static uci_sid_info_t sid_info;
 
 int main(void) {
     uint8_t _res;
+    uint8_t i;
 
     TEST("CTRL HWINFO");
 
@@ -28,6 +29,16 @@ int main(void) {
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_STATUS_OK();
     printf("  SID COUNT: %d\n", sid_info.count);
+    CHECK(sid_info.count > 0, "NO SIDS");
+    for (i = 0; i < sid_info.count; i++) {
+        printf("  SID $%04X HW=%d\n",
+               sid_info.sids[i].base_addr, sid_info.sids[i].is_hardware);
+        CHECK(sid_info.sids[i].base_addr >= 0xD400 &&
+              sid_info.sids[i].base_addr <= 0xDFFF,
+              "SID ADDRESS");
+        CHECK(sid_info.sids[i].enabled, "SID DISABLED");
+        CHECK_EQ(sid_info.sids[i].model, UCI_SID_MODEL_UNKNOWN);
+    }
 
     PASS();
 }

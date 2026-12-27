@@ -118,7 +118,7 @@ uci_err_t uci_ctrl_get_hwinfo(uci_hwinfo_dev_t device, char *buf, uint16_t max_l
 uci_err_t uci_ctrl_get_sid_info(uci_sid_info_t *info) {
     uint8_t raw[32];
     uci_err_t res;
-    uint8_t i, ofs, base;
+    uint8_t i, ofs;
 
     if (!info) return UCI_ERR_PARAM;
     memset(info, 0, sizeof(uci_sid_info_t));
@@ -131,17 +131,12 @@ uci_err_t uci_ctrl_get_sid_info(uci_sid_info_t *info) {
 
     for (i = 0; i < info->count; i++) {
         ofs = 1 + i * 5;
-        base = (raw[ofs] >> 4) | ((raw[ofs + 1] & 0x0F) << 4);
-        info->sids[i].base_addr = 0xD000 + (uint16_t)base * 0x10;
-        if (raw[ofs + 2] == 1) {
-            info->sids[i].model = UCI_SID_MODEL_8580;
-        } else if (raw[ofs + 2] == 0) {
-            info->sids[i].model = UCI_SID_MODEL_6581;
-        } else {
-            info->sids[i].model = UCI_SID_MODEL_UNKNOWN;
-        }
-        info->sids[i].is_hardware = (raw[ofs + 3] != 0);
-        info->sids[i].enabled = (raw[ofs + 4] & 0x80) != 0;
+        info->sids[i].base_addr = (uint16_t)raw[ofs] |
+                                  ((uint16_t)raw[ofs + 1] << 8);
+        info->sids[i].enabled = true;
+        info->sids[i].is_hardware =
+            (raw[ofs + 4] == 0x84 || raw[ofs + 4] == 0x85);
+        info->sids[i].model = UCI_SID_MODEL_UNKNOWN;
     }
     return UCI_SUCCESS;
 }

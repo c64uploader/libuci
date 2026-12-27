@@ -96,7 +96,7 @@ typedef struct {
     uint16_t        base_addr;
     bool            enabled;
     bool            is_hardware; /* true if physical SID socket, false if emulated */
-    uci_sid_model_t model;
+    uci_sid_model_t model;      /* Device does not report the SID chip model. */
 } uci_sid_entry_t;
 
 typedef struct {
@@ -424,9 +424,9 @@ uci_err_t uci_ctrl_identify(char *buf, uint16_t max_len);
  */
 uci_err_t uci_ctrl_get_hwinfo(uci_hwinfo_dev_t device, char *buf, uint16_t max_len);
 
-/* Get parsed SID hardware and emulated chip info.
+/* Get parsed SID configuration.
  *
- * info - Receives structured SID count, base addresses, enabled status, and models.
+ * info - Receives SID count, base addresses, enabled status, and socket type.
  */
 uci_err_t uci_ctrl_get_sid_info(uci_sid_info_t *info);
 

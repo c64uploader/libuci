@@ -886,7 +886,13 @@ Notes:    EasyFlash cartridge in-system programming. Subcommand 0 erases
 Command:  [0x04, 0x28, device]
 Length:   2 or 3 bytes
           - device: 0 for product string, 1 for SID configuration
-Reply:    Product name string (device 0) or hardware SID base/mask parameters (device 1)
+Reply:    Product name string (device 0), or [sid_count, entries...] (device 1)
+          - Each 5-byte SID entry contains:
+            base_addr_low, base_addr_high, second_addr_low, second_addr_high,
+            type
+          - type: $82/$83 emulated SID, $84/$85 physical socket on Ultimate 64;
+            1 on Ultimate II+
+          - Only enabled SIDs are included.
 Status:   "00,OK" or error
 ```
 
