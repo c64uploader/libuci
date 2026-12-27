@@ -330,6 +330,8 @@ uci_err_t uci_dos_swap_disk(uci_drive_t drive_id);
  * hour  - 0-23.
  * min   - 0-59.
  * sec   - 0-59.
+ *
+ * On a C64 Ultimate with firmware 1.1.0, the clock can end up one hour early.
  */
 uci_err_t uci_dos_set_time(uint16_t year, uint8_t month, uint8_t day,
                            uint8_t hour, uint8_t min, uint8_t sec);
@@ -541,8 +543,8 @@ uci_err_t uci_siec_close_dir(void);
  * load_addr  - Address to load at, or 0 for the address in the PRG header.
  * end_addr   - End address limit (not currently enforced by firmware;
  *              pass 0).
- * filename   - Uppercase ASCII path (e.g. "/TEMP/FILE.PRG"). Firmware 3.15
- *              and later expects a colon before the name ("/TEMP:FILE.PRG").
+ * filename   - Uppercase ASCII name in the drive's current directory. Firmware
+ *              3.15 and later also takes a directory below it ("/DIR:FILE").
  * start_addr - Receives the actual start address.
  */
 uci_err_t uci_siec_load_su(uci_sec_addr_t sec_addr, bool verify, uint16_t load_addr,
@@ -579,7 +581,7 @@ uci_err_t uci_siec_save(bool verify, uci_sec_addr_t sec_addr,
  * Succeeds even if the file is missing; reading it then returns no data.
  *
  * sec_addr - Secondary address (UCI_SEC_DIR for directory, etc.).
- * filename - Uppercase ASCII. Same path rules as uci_siec_load_su.
+ * filename - Uppercase ASCII. Same rules as uci_siec_load_su.
  */
 uci_err_t uci_siec_open(uci_sec_addr_t sec_addr, const char *filename);
 

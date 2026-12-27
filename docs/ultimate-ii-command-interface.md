@@ -1035,7 +1035,7 @@ Status:   \x00 (binary OK) or \x02 (binary Save error)
 ```
 Command:  [0x05, 0x13, secondary_addr, unused, filename...]
 Length:   4+ bytes
-          - filename: Firmware 3.15 and later expects a colon between directory and name, e.g. "/TEMP:FILE.PRG".
+          - filename: Name in the current directory of the drive. Firmware 3.15 and later also takes a directory below it, e.g. "/DIR:FILE".
 Reply:    Empty
 Status:   Empty (0-length status), also when the file is missing. Reading it then returns no data.
 ```
