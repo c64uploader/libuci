@@ -41,5 +41,9 @@ func TestMain(m *testing.M) {
 
 	prgDir = "../build/" + compilerID()
 
-	os.Exit(m.Run())
+	code := m.Run()
+	if err := deleteDeviceFile("/temp/" + prgUploadName); err != nil {
+		fmt.Fprintf(os.Stderr, "clean up test program: %v\n", err)
+	}
+	os.Exit(code)
 }

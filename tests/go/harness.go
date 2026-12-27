@@ -1,10 +1,13 @@
 package libuci_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/textproto"
@@ -21,6 +24,8 @@ import (
 const (
 	addrSignal = 0xD7FF // test writes 1 on completion
 	addrInput  = 0xC008 // host->C64 input (8 bytes for echo server info)
+
+	prgUploadName = "ucitest.prg"
 )
 
 func newClient() (*ultimate.Client, error) {
@@ -95,7 +100,7 @@ func RunTest(ctx context.Context, t *testing.T, client *ultimate.Client, prgPath
 	}
 
 	t.Logf("running %s", prgPath)
-	if err := client.Runners.RunPRGBytes(ctx, prg); err != nil {
+	if err := runPRG(ctx, prg); err != nil {
 		return false, "", fmt.Errorf("run PRG: %w", err)
 	}
 
@@ -112,6 +117,34 @@ func RunTest(ctx context.Context, t *testing.T, client *ultimate.Client, prgPath
 	screen = strings.Join(scr.Rows, "\n")
 	passed = strings.Contains(screen, "PASS")
 	return passed, screen, nil
+}
+
+// runPRG uploads and starts a program. The device stores an upload without a
+// name as a new file in /Temp and never deletes it, which fills the RAM disk.
+// A named upload replaces the previous one.
+func runPRG(ctx context.Context, prg []byte) error {
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	file, err := form.CreateFormFile("file", prgUploadName)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(prg); err != nil {
+		return err
+	}
+	if err := form.Close(); err != nil {
+		return err
+	}
+	resp, err := deviceRequest(ctx, http.MethodPost, "/v1/runners:run_prg", form.FormDataContentType(), &body)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		msg, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, msg)
+	}
+	return nil
 }
 
 func waitForSignal(ctx context.Context, t *testing.T, client *ultimate.Client) (byte, error) {
@@ -197,17 +230,24 @@ func ftpCommand(code int, command, path string) error {
 	return nil
 }
 
-// go-ultimate expects "softiec", while firmware 1.1.0 names this entry "IEC Drive".
-func softIECPath(ctx context.Context) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		"http://"+getDeviceAddress()+"/v1/drives", nil)
+// deviceRequest sends a REST request that go-ultimate has no function for.
+func deviceRequest(ctx context.Context, method, path, contentType string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, "http://"+getDeviceAddress()+path, body)
 	if err != nil {
-		return "", err
+		return nil, err
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	if pw := os.Getenv("C64U_PASSWORD"); pw != "" {
 		req.Header.Set("X-Password", pw)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	return http.DefaultClient.Do(req)
+}
+
+// go-ultimate expects "softiec", while firmware 1.1.0 names this entry "IEC Drive".
+func softIECPath(ctx context.Context) (string, error) {
+	resp, err := deviceRequest(ctx, http.MethodGet, "/v1/drives", "", nil)
 	if err != nil {
 		return "", err
 	}
