@@ -2,10 +2,14 @@ package libuci_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/textproto"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -50,6 +54,14 @@ func BuildAll() error {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
+}
+
+func compilerID() string {
+	cc := os.Getenv("CC")
+	if strings.Contains(strings.ToLower(filepath.Base(cc)), "oscar") {
+		return "oscar64"
+	}
+	return "cc65"
 }
 
 // RunTest uploads a PRG, sends optional input, waits for completion, and returns the result.
@@ -123,17 +135,51 @@ func waitForSignal(ctx context.Context, t *testing.T, client *ultimate.Client) (
 // helpers
 
 func deleteDeviceFile(path string) error {
-	path = strings.TrimPrefix(path, "/")
-	u := fmt.Sprintf("http://%s/v1/files/%s", getDeviceAddress(), path)
-	req, _ := http.NewRequest(http.MethodDelete, u, nil)
-	if pw := os.Getenv("C64U_PASSWORD"); pw != "" {
-		req.Header.Set("X-Password", pw)
-	}
-	resp, err := http.DefaultClient.Do(req)
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(getDeviceAddress(), "21"), 5*time.Second)
 	if err != nil {
-		return err
+		return fmt.Errorf("connect FTP: %w", err)
 	}
-	resp.Body.Close()
+	ftp := textproto.NewConn(conn)
+	defer ftp.Close()
+	if err := conn.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		return fmt.Errorf("set FTP deadline: %w", err)
+	}
+
+	if _, _, err := ftp.ReadResponse(220); err != nil {
+		return fmt.Errorf("read FTP greeting: %w", err)
+	}
+	if err := ftp.PrintfLine("USER anonymous"); err != nil {
+		return fmt.Errorf("send FTP user: %w", err)
+	}
+	if _, _, err := ftp.ReadResponse(331); err != nil {
+		return fmt.Errorf("FTP user: %w", err)
+	}
+	password := os.Getenv("C64U_PASSWORD")
+	if password == "" {
+		password = "guest"
+	}
+	if err := ftp.PrintfLine("PASS %s", password); err != nil {
+		return fmt.Errorf("send FTP password: %w", err)
+	}
+	if _, _, err := ftp.ReadResponse(230); err != nil {
+		return fmt.Errorf("FTP login: %w", err)
+	}
+	if err := ftp.PrintfLine("DELE %s", path); err != nil {
+		return fmt.Errorf("send FTP delete: %w", err)
+	}
+	if _, _, err := ftp.ReadResponse(250); err != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_, infoErr := testClient.Files.Info(ctx, path)
+		if infoErr == nil {
+			return fmt.Errorf("FTP could not delete %s and file still exists", path)
+		}
+		var apiErr *ultimate.APIError
+		if errors.As(infoErr, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
+			return nil
+		}
+		return fmt.Errorf("FTP delete %s: %w", path, err)
+	}
 	return nil
 }
 

@@ -7,8 +7,11 @@
 #include "harness.h"
 #include "uci_codec.h"
 
+static const uint8_t test_data[] = "SIEC_OPEN_TEST";
+
 int main(void) {
     uint8_t _res;
+    uint16_t i;
     char path[16], fname[16];
 
     TEST("SIEC OPEN CLOSE");
@@ -20,19 +23,27 @@ int main(void) {
     /* Mount the D64 created by the Go harness */
     printf("  MOUNT DISK ON DRIVE 8...\n");
     _res = uci_dos_mount_disk(8, uci_s_au(fname, "UCITEST.D64"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
-    /* Open a file on the SoftIEC channel */
-    printf("  SIEC OPEN SEC-ADDR=2 'UCITEST'...\n");
-    _res = uci_siec_open(2, uci_s_au(fname, "UCITEST"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    for (i = 0; i < sizeof(test_data); i++) {
+        HOST_IN[i] = test_data[i];
+    }
+    printf("  SIEC SAVE 'UCITEST.PRG'...\n");
+    _res = uci_siec_save(false, 1, 0xC008,
+                         0xC008 + sizeof(test_data),
+                         uci_s_au(fname, "@UCITEST.PRG"));
+    CHECK_EQ(_res, UCI_SUCCESS);
+
+    printf("  SIEC OPEN SEC-ADDR=2 'UCITEST.PRG'...\n");
+    _res = uci_siec_open(2, uci_s_au(fname, "UCITEST.PRG"));
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Close the channel */
     printf("  SIEC CLOSE SEC-ADDR=2...\n");
     _res = uci_siec_close(2);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Cleanup */
     uci_dos_unmount_disk(8);

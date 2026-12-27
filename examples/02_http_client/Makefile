@@ -4,19 +4,20 @@ ifeq ($(origin CC),default)
 CC       = cl65
 endif
 CC      ?= cl65
-BUILD    = build
 LIBUCI   = ../..
+IS_OSCAR := $(findstring oscar,$(notdir $(CC)))
+COMPILER_ID := $(if $(IS_OSCAR),oscar64,cc65)
+BUILD    = build/$(COMPILER_ID)
 SRCS     = main.c http_client.c json.c $(LIBUCI)/src/core.c $(LIBUCI)/src/codec.c $(LIBUCI)/src/net.c
+HEADERS  = $(wildcard *.h) $(wildcard $(LIBUCI)/include/*.h) $(LIBUCI)/src/internal.h
 PRG      = $(BUILD)/02_http_client.prg
 C64U    ?= c64u
-
-IS_OSCAR := $(findstring oscar,$(notdir $(CC)))
 
 .PHONY: all run clean
 
 all: $(PRG)
 
-$(PRG): $(SRCS) | $(BUILD)
+$(PRG): $(SRCS) $(HEADERS) | $(BUILD)
 ifeq ($(IS_OSCAR),)
 	$(CC) -t c64 -I. -I$(LIBUCI)/include -O -o $@ $(SRCS)
 else
@@ -30,4 +31,4 @@ run: $(PRG)
 	curl -X POST --data-binary @$(PRG) "http://$(C64U)/v1/runners:run_prg"
 
 clean:
-	rm -rf $(BUILD)
+	rm -rf build

@@ -25,7 +25,7 @@ int main(void) {
     /* Change to temp directory */
     printf("  CHDIR /TEMP...\n");
     _res = uci_dos_change_dir(uci_s_au(path, "/TEMP"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Delete ucitestdir in case it exists from a previous run */
     printf("  CLEANUP OLD...\n");
@@ -34,21 +34,21 @@ int main(void) {
     /* Create a new directory */
     printf("  MKDIR...\n");
     _res = uci_dos_create_dir(uci_s_au(fname, "UCITESTDIR"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Change into it */
     printf("  CHDIR UCITESTDIR...\n");
     _res = uci_dos_change_dir(uci_s_au(fname, "UCITESTDIR"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* List it - should be empty or contain only . and .. */
     printf("  LIST DIR...\n");
     _res = uci_dos_open_dir();
     if (_res != UCI_SUCCESS) {
-        CHECK((_res) == (UCI_ERR_STATUS), "GOT %d EXPECTED %d");
-        CHECK((uci_last_status_code()) == (1), "GOT %d EXPECTED %d");
+        CHECK_EQ(_res, UCI_ERR_STATUS);
+        CHECK_EQ(uci_last_status_code(), 1);
     } else {
         entry_count = 0;
         while ((_res = uci_dos_read_dir(&attrib, filename, sizeof(filename))) == UCI_SUCCESS) {
@@ -64,12 +64,12 @@ int main(void) {
     /* Go back to temp directory */
     printf("  CHDIR /TEMP...\n");
     _res = uci_dos_change_dir(uci_s_au(path, "/TEMP"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Verify the directory appears in listing */
     printf("  VERIFY IN LISTING...\n");
     _res = uci_dos_open_dir();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     found = false;
     while ((_res = uci_dos_read_dir(&attrib, filename, sizeof(filename))) == UCI_SUCCESS) {

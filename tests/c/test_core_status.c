@@ -63,7 +63,7 @@ int main(void) {
     _res = uci_dos_open(UCI_FA_READ, "NONEXISTENT_STATUS_TEST_XYZ.TXT");
     code = uci_last_status_code();
     printf("  CODE: %d (EXPECT 255)\n", code);
-    CHECK((code) == (255), "GOT %d EXPECTED %d");
+    CHECK_EQ(code, 255);
     CHECK(!uci_last_status_ok(), "STATUS UNEXPECTEDLY OK");
     {
         const char *status_str = uci_last_status();

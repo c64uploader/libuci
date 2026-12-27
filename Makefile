@@ -24,16 +24,15 @@ CC       ?= cl65
 # e.g.  make test TEST_RUN=TestDOS/SetTime
 TEST_RUN ?=
 
-# Build directories
-BUILD_DIR = build
-TEST_BUILD_DIR = tests/build
-
 # Detect compiler for flag differences.
 IS_OSCAR := $(findstring oscar,$(notdir $(CC)))
+COMPILER_ID := $(if $(IS_OSCAR),oscar64,cc65)
+TEST_BUILD_DIR = tests/build/$(COMPILER_ID)
 
 # Library sources
 LIBSRCS  = src/core.c src/codec.c src/dos.c src/net.c src/ctrl.c src/siec.c
 LIB_OBJS = $(patsubst src/%.c,$(TEST_BUILD_DIR)/lib/%.o,$(LIBSRCS))
+HEADERS  = $(wildcard include/*.h) src/internal.h
 
 # Example directories (each has its own Makefile)
 EXAMPLE_DIRS := $(sort $(wildcard examples/*/))
@@ -51,7 +50,7 @@ all: examples build-tests
 
 ## examples       Build only the example programs
 examples:
-	@for dir in $(EXAMPLE_DIRS); do $(MAKE) -C $$dir CC=$(CC); done
+	@set -e; for dir in $(EXAMPLE_DIRS); do $(MAKE) -C $$dir CC=$(CC); done
 
 ## build-tests    Build only the test PRGs
 build-tests: $(TEST_PRGS)
@@ -59,14 +58,14 @@ build-tests: $(TEST_PRGS)
 ## test           Build and run tests on hardware (TEST_RUN=Pattern)
 test: build-tests
 ifeq ($(TEST_RUN),)
-	go -C tests/go test -v -timeout 10m
+	CC="$(CC)" go -C tests/go test -v -timeout 10m
 else
-	go -C tests/go test -v -timeout 10m -run $(TEST_RUN)
+	CC="$(CC)" go -C tests/go test -v -timeout 10m -run '$(TEST_RUN)'
 endif
 
 ## clean          Remove all build artifacts
 clean:
-	rm -rf $(BUILD_DIR) $(TEST_BUILD_DIR)
+	rm -rf build tests/build
 	@for dir in $(EXAMPLE_DIRS); do $(MAKE) -C $$dir clean; done
 
 ## help           Show this help
@@ -78,12 +77,12 @@ help:
 
 ifeq ($(IS_OSCAR),)
 # Compile library sources to .o (once, shared by all tests)
-$(LIB_OBJS): $(TEST_BUILD_DIR)/lib/%.o: src/%.c
+$(LIB_OBJS): $(TEST_BUILD_DIR)/lib/%.o: src/%.c $(HEADERS)
 	@mkdir -p $(TEST_BUILD_DIR)/lib
 	$(CC) -t c64 -Iinclude -O -c -o $@ $<
 
 # Compile test sources to .o
-$(TEST_OBJS): $(TEST_BUILD_DIR)/%.o: tests/c/%.c tests/c/harness.h
+$(TEST_OBJS): $(TEST_BUILD_DIR)/%.o: tests/c/%.c tests/c/harness.h $(HEADERS)
 	@mkdir -p $(TEST_BUILD_DIR)
 	$(CC) -t c64 -Iinclude -O -c -o $@ $<
 
@@ -92,14 +91,10 @@ $(TEST_PRGS): $(TEST_BUILD_DIR)/%.prg: $(TEST_BUILD_DIR)/%.o $(LIB_OBJS)
 	$(CC) -t c64 -o $@ $^
 else
 # Compile test PRGs directly from sources with oscar64 (no -c option)
-$(TEST_PRGS): $(TEST_BUILD_DIR)/%.prg: tests/c/%.c $(LIBSRCS) tests/c/harness.h
+$(TEST_PRGS): $(TEST_BUILD_DIR)/%.prg: tests/c/%.c $(LIBSRCS) tests/c/harness.h $(HEADERS)
 	@mkdir -p $(TEST_BUILD_DIR)
 	$(CC) -i=include -O -o=$@ $< $(LIBSRCS)
 endif
-
-# Build directory creation
-$(BUILD_DIR):
-	mkdir -p $(BUILD_DIR)
 
 ## list-tests     Show available test names for TEST_RUN=
 list-tests:

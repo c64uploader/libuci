@@ -24,7 +24,7 @@ int main(void) {
     printf("  SWAP DISK DRIVE 31 (INVALID)...\n");
     _res = uci_dos_swap_disk(31);
     printf("  RESULT: %d, STATUS: %s\n", _res, uci_last_status());
-    /* Expected: error or DRIVE NOT PRESENT */
+    CHECK(_res != UCI_SUCCESS, "INVALID DRIVE ACCEPTED");
 
     PASS();
 }

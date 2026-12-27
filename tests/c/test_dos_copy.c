@@ -26,13 +26,13 @@ int main(void) {
     /* Create source file */
     printf("  WRITE SRC...\n");
     _res = uci_dos_open(UCI_FA_WRITE | UCI_FA_CREATE_ALWAYS, uci_s_au(fname, "UCITEST_SRC.DAT"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_write(data, sizeof(data) - 1);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Delete dest directory/file in case they exist from a failed run */
     uci_dos_delete(uci_s_au(path, "UCITEST_COPYDIR/UCITEST_SRC.DAT"));
@@ -41,23 +41,23 @@ int main(void) {
     /* Create destination directory */
     printf("  MKDIR...\n");
     _res = uci_dos_create_dir(uci_s_au(path, "UCITEST_COPYDIR"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Copy ucitest_src.dat into ucitest_copydir */
     printf("  COPY FILE...\n");
     _res = uci_dos_copy(uci_s_au(fname, "UCITEST_SRC.DAT"), uci_s_au(path, "/TEMP/UCITEST_COPYDIR"));
     printf("  COPY: RES=%d\n", _res);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Verify destination contents */
     printf("  VERIFY DEST...\n");
     _res = uci_dos_open(UCI_FA_READ, uci_s_au(path, "UCITEST_COPYDIR/UCITEST_SRC.DAT"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_read(read_buf, sizeof(read_buf), &bytes_read);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
     printf("  READ: %d BYTES\n", bytes_read);
 
     if (bytes_read != sizeof(data) - 1) {
@@ -66,7 +66,7 @@ int main(void) {
     CHECK(memcmp(read_buf, data, sizeof(data) - 1) == 0, "MEM MISMATCH");
 
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Clean up */
     printf("  CLEANUP...\n");

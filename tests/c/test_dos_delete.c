@@ -24,20 +24,20 @@ int main(void) {
     /* Create a file */
     printf("  CREATE FILE...\n");
     _res = uci_dos_open(UCI_FA_WRITE | UCI_FA_CREATE_ALWAYS, uci_s_au(fname, "UCITEST_DL.DAT"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_write(data, sizeof(data) - 1);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Delete it */
     printf("  DELETE...\n");
     _res = uci_dos_delete(uci_s_au(fname, "UCITEST_DL.DAT"));
     printf("  DELETE: RES=%d\n", _res);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Verify it's gone by trying to open for read - should fail */
     printf("  VERIFY GONE...\n");

@@ -11,7 +11,6 @@ static const uint8_t test_data[] = "SIEC_WRITE_TEST";
 
 int main(void) {
     uint8_t _res;
-    uint16_t i;
 
     char path[16], fname[16];
 
@@ -25,8 +24,8 @@ int main(void) {
     /* Mount the D64 created by the Go harness */
     printf("  MOUNT DISK ON DRIVE 8...\n");
     _res = uci_dos_mount_disk(8, uci_s_au(fname, "UCITEST.D64"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Open a file for writing on the SoftIEC channel */
     printf("  SIEC OPEN SEC-ADDR=1 'OUTPUT,S,W'...\n");
@@ -34,7 +33,7 @@ int main(void) {
     if (_res != UCI_SUCCESS) {
         printf("  OPEN FAILED: %s\n", uci_last_status());
         uci_dos_unmount_disk(8);
-        PASS();
+        FAIL("SIEC OPEN");
     }
 
     /* CHKOUT: send all data in a single command.
@@ -47,29 +46,30 @@ int main(void) {
         printf("  CHKOUT FAILED: %s\n", uci_last_status());
         uci_siec_close(1);
         uci_dos_unmount_disk(8);
-        PASS();
+        FAIL("SIEC CHKOUT");
     }
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_STATUS_OK();
 
     /* Close the file */
     printf("  SIEC CLOSE SEC-ADDR=1...\n");
     _res = uci_siec_close(1);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Verify the file was written by reading it back with DOS */
     printf("  VERIFY WITH DOS READ...\n");
     _res = uci_dos_open(UCI_FA_READ, uci_s_au(fname, "OUTPUT"));
-    if (_res == UCI_SUCCESS) {
+    CHECK_EQ(_res, UCI_SUCCESS);
+    {
         uint8_t read_buf[64];
         uint16_t bytes_read = 0;
         _res = uci_dos_read(read_buf, sizeof(read_buf), &bytes_read);
         printf("  DOS READ: %d BYTES\n", bytes_read);
-        if (bytes_read > 0) {
-            for (i = 0; i < bytes_read && i < 20; i++) {
-            }
-        }
-        uci_dos_close();
+        CHECK_EQ(_res, UCI_SUCCESS);
+        CHECK_EQ(bytes_read, sizeof(test_data) - 1);
+        CHECK(memcmp(read_buf, test_data, sizeof(test_data) - 1) == 0,
+              "DATA_MISMATCH");
+        _res = uci_dos_close();
+        CHECK_EQ(_res, UCI_SUCCESS);
     }
     uci_dos_delete(uci_s_au(fname, "OUTPUT"));
 

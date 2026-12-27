@@ -24,27 +24,27 @@ int main(void) {
     /* Create a test file */
     printf("  CREATE TEST FILE...\n");
     _res = uci_dos_open(UCI_FA_WRITE | UCI_FA_CREATE_ALWAYS, uci_s_au(fname, "UCITEST_INFO.DAT"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     _res = uci_dos_write((const uint8_t *)"HELLO", 5);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Close file so the directory entry is flushed with the updated size */
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Reopen for reading to get file info */
     _res = uci_dos_open(UCI_FA_READ | UCI_FA_OPEN_EXISTING, uci_s_au(fname, "UCITEST_INFO.DAT"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Get file info on the open file */
     printf("  FILE INFO...\n");
     _res = uci_dos_file_info(&info);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Verify size is 5 */
     if (info.size != 5) {
@@ -56,7 +56,7 @@ int main(void) {
 
     /* Close file */
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* File info should fail with no file open */
     printf("  FILE INFO NO FILE...\n");

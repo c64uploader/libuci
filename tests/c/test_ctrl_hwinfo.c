@@ -17,16 +17,16 @@ int main(void) {
     /* Device 0: product string */
     printf("  HWINFO DEVICE 0 (PRODUCT)...\n");
     _res = uci_ctrl_get_hwinfo(UCI_HWINFO_PRODUCT, buf, sizeof(buf));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
     CHECK((buf) && (buf)[0], "EMPTY STRING");
     printf("  PRODUCT: %s\n", buf);
 
     /* Device 1: SID configuration via typed struct */
     printf("  HWINFO DEVICE 1 (SID INFO)...\n");
     _res = uci_ctrl_get_sid_info(&sid_info);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
     printf("  SID COUNT: %d\n", sid_info.count);
 
     PASS();

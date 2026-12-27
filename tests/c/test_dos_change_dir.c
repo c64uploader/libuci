@@ -19,18 +19,18 @@ int main(void) {
     printf("  GET PATH...\n");
     _res = uci_dos_get_path(path_buf, sizeof(path_buf));
     printf("  PATH: %s\n", path_buf);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Change to root */
     printf("  CHDIR /...\n");
     _res = uci_dos_change_dir(uci_s_au(dir, "/"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Verify path is now "/" */
     _res = uci_dos_get_path(path_buf, sizeof(path_buf));
     printf("  PATH: %s\n", path_buf);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
     /* Path should start with / */
     if (path_buf[0] != '/') {
         FAIL("UNEXPECTED_STATUS");

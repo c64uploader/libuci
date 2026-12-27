@@ -59,8 +59,8 @@ int main(void) {
     printf("  OPENING TCP %s:%d...\n", host, port);
     _res = uci_net_open_tcp(host, port, &socket_id);
     printf("  OPEN TCP: RES=%d STATUS=%s\n", _res, uci_last_status());
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     if (socket_id == 0) {
         FAIL("NET_ERROR");
@@ -71,7 +71,7 @@ int main(void) {
     printf("  SENDING %d BYTES...\n", TEST_MSG_LEN);
     _res = uci_net_write_socket(socket_id, (const uint8_t *)test_msg, TEST_MSG_LEN, &bytes_written);
     printf("  WRITE: RES=%d WRITTEN=%d\n", _res, bytes_written);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     if (bytes_written != TEST_MSG_LEN) {
         printf("  WROTE %d, EXPECTED %d\n", bytes_written, TEST_MSG_LEN);
@@ -82,7 +82,7 @@ int main(void) {
     printf("  READING ECHO...\n");
     _res = uci_net_read_socket(socket_id, recv_buf, sizeof(recv_buf), &bytes_read);
     printf("  READ: RES=%d READ=%d\n", _res, bytes_read);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     if (bytes_read != TEST_MSG_LEN) {
         printf("  READ %d, EXPECTED %d\n", bytes_read, TEST_MSG_LEN);
@@ -103,7 +103,7 @@ int main(void) {
     /* Close socket */
     _res = uci_net_close_socket(socket_id);
     printf("  CLOSE: RES=%d\n", _res);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     PASS();
 }

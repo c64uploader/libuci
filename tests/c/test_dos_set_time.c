@@ -9,35 +9,31 @@
 static char time_buf[64];
 
 int main(void) {
-    uint8_t _res;
+    uint8_t set_res, get_res, restore_res;
+    uint16_t restore_year;
 
     TEST("DOS SET TIME");
 
     /* Set time to 2026-01-15 12:30:45 */
     printf("  SET TIME 2026-01-15 12:30:45...\n");
-    _res = uci_dos_set_time(2026, 1, 15, 12, 30, 45);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    set_res = uci_dos_set_time(2026, 1, 15, 12, 30, 45);
 
     /* Read back time to verify */
     printf("  GET TIME...\n");
-    _res = uci_dos_get_time(0, time_buf, sizeof(time_buf));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
-
+    get_res = uci_dos_get_time(0, time_buf, sizeof(time_buf));
     printf("  TIME: %s\n", time_buf);
 
-    /* Verify it contains "2026" */
-    if (time_buf[0] == '\0') {
-        FAIL("DATA_MISMATCH");
-    }
+    restore_year = HOST_IN[0];
+    restore_year <<= 8;
+    restore_year |= HOST_IN[1];
+    printf("  RESTORE CLOCK...\n");
+    restore_res = uci_dos_set_time(restore_year, HOST_IN[2], HOST_IN[3],
+                                   HOST_IN[4], HOST_IN[5], HOST_IN[6]);
 
-    /* Verify the year portion */
-    if (time_buf[0] != '2' || time_buf[1] != '0' ||
-        time_buf[2] != '2' || time_buf[3] != '6') {
-        printf("  FAIL: EXPECTED YEAR 2026, GOT %.4S\n", time_buf);
-        FAIL("DATA_MISMATCH");
-    }
-
+    CHECK_EQ(restore_res, UCI_SUCCESS);
+    CHECK_EQ(set_res, UCI_SUCCESS);
+    CHECK_EQ(get_res, UCI_SUCCESS);
+    CHECK(memcmp(time_buf, "2026/01/15", 10) == 0, "DATE MISMATCH");
+    CHECK(time_buf[14] == '3' && time_buf[15] == '0', "MINUTE MISMATCH");
     PASS();
 }

@@ -17,8 +17,8 @@ int main(void) {
     /* effective_id=0: get current drive info */
     printf("  DRVINFO EFFECTIVE-ID=0...\n");
     _res = uci_ctrl_get_drvinfo(0, entries, 4, &count);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     printf("  DRIVE-COUNT=%d\n", count);
 

@@ -26,22 +26,22 @@ int main(void) {
     /* Create a new file and write test data */
     printf("  WRITE FILE...\n");
     _res = uci_dos_open(UCI_FA_WRITE | UCI_FA_CREATE_ALWAYS, uci_s_au(fname, "UCITEST_WR.DAT"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     _res = uci_dos_write(test_data, sizeof(test_data) - 1);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Reopen for read and verify contents */
     printf("  REOPEN...\n");
     _res = uci_dos_open(UCI_FA_READ, uci_s_au(fname, "UCITEST_WR.DAT"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Debug: check bytes_read before read call */
     printf("  BEFORE: %d\n", bytes_read);
@@ -52,7 +52,7 @@ int main(void) {
     printf("  RES: %d\n", _res);
     printf("  BUF0: %d\n", read_buf[0]);
     printf("  BUF1: %d\n", read_buf[1]);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Verify length matches */
     if (bytes_read != sizeof(test_data) - 1) {
@@ -64,7 +64,7 @@ int main(void) {
     CHECK(memcmp(read_buf, test_data, sizeof(test_data) - 1) == 0, "MEM MISMATCH");
 
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Clean up */
     printf("  CLEANUP...\n");

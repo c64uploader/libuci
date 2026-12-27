@@ -16,8 +16,8 @@ int main(void) {
     /* Get time in format 0 (BCD) */
     printf("  TIME BCD...\n");
     _res = uci_dos_get_time(0, time_buf, sizeof(time_buf));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Buffer should be non-empty */
     if (time_buf[0] == '\0') {
@@ -28,8 +28,8 @@ int main(void) {
     /* Get time in format 1 (string) */
     printf("  TIME STR...\n");
     _res = uci_dos_get_time(1, time_buf, sizeof(time_buf));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     if (time_buf[0] == '\0') {
         FAIL("DATA_MISMATCH");

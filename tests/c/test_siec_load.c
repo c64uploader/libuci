@@ -28,8 +28,8 @@ int main(void) {
     /* Mount the D64 created by the Go harness */
     printf("  MOUNT DISK ON DRIVE 8...\n");
     _res = uci_dos_mount_disk(8, uci_s_au(fname, "UCITEST.D64"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Write test payload to TEST_DATA area ($C008) */
     printf("  WRITE PAYLOAD TO $C008...\n");
@@ -43,7 +43,7 @@ int main(void) {
     if (_res != UCI_SUCCESS) {
         printf("  SAVE FAILED: %s\n", uci_last_status());
         uci_dos_unmount_disk(8);
-        PASS();
+        FAIL("SIEC SAVE");
     }
 
     /* LOAD_SU: prepare to load the file we just saved */
@@ -52,7 +52,7 @@ int main(void) {
     if (_res != UCI_SUCCESS) {
         printf("  LOAD-SU FAILED: %s\n", uci_last_status());
         uci_dos_unmount_disk(8);
-        PASS();
+        FAIL("SIEC LOAD-SU");
     }
     printf("  START-ADDR=0X%04X\n", start_addr);
 
@@ -66,20 +66,20 @@ int main(void) {
     _res = uci_siec_load_ex(0, false, &end_addr);
     if (_res != UCI_SUCCESS) {
         printf("  LOAD-EX FAILED: %s\n", uci_last_status());
-    } else {
-        printf("  END-ADDR=0X%04X\n", end_addr);
-
-        /* Verify the loaded data matches what we saved */
-        printf("  VERIFY LOADED DATA...\n");
-        for (i = 0; i < sizeof(test_payload); i++) {
-            if (HOST_IN[i] != test_payload[i]) {
-                printf("  FAIL: MISMATCH AT OFFSET %d: GOT 0X%02X, WANT 0X%02X\n",
-                       i, HOST_IN[i], test_payload[i]);
-                FAIL("DATA_MISMATCH");
-            }
-        }
-        printf("  DATA VERIFIED OK\n");
+        uci_dos_unmount_disk(8);
+        FAIL("SIEC LOAD-EX");
     }
+    printf("  END-ADDR=0X%04X\n", end_addr);
+
+    printf("  VERIFY LOADED DATA...\n");
+    for (i = 0; i < sizeof(test_payload); i++) {
+        if (HOST_IN[i] != test_payload[i]) {
+            printf("  MISMATCH AT OFFSET %d\n", i);
+            uci_dos_unmount_disk(8);
+            FAIL("DATA_MISMATCH");
+        }
+    }
+    printf("  DATA VERIFIED OK\n");
 
     /* Cleanup */
     uci_dos_unmount_disk(8);

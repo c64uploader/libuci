@@ -32,29 +32,29 @@ int main(void) {
 
     /* Create file with 256 bytes */
     _res = uci_dos_open(UCI_FA_WRITE | UCI_FA_CREATE_ALWAYS, uci_s_au(fname, "UCITEST_SK.DAT"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_write(write_buf, 256);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Reopen for reading */
     printf("  REOPEN...\n");
     _res = uci_dos_open(UCI_FA_READ, uci_s_au(fname, "UCITEST_SK.DAT"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Seek to offset 128 */
     printf("  SEEK 128...\n");
     _res = uci_dos_seek(128);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Read 64 bytes - should be bytes 128..191 */
     _res = uci_dos_read(read_buf, 64, &bytes_read);
     printf("  READ: %d BYTES\n", bytes_read);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     if (bytes_read != 64) {
         FAIL("DATA_MISMATCH");
@@ -66,24 +66,24 @@ int main(void) {
     /* Seek back to 0 and verify */
     printf("  SEEK 0...\n");
     _res = uci_dos_seek(0);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_read(read_buf, 4, &bytes_read);
     printf("  READ: %d BYTES\n", bytes_read);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     if (bytes_read != 4) {
         FAIL("DATA_MISMATCH");
     }
 
     /* First 4 bytes should be 0,1,2,3 */
-    CHECK((read_buf[0]) == (0x00), "GOT %d EXPECTED %d");
-    CHECK((read_buf[1]) == (0x01), "GOT %d EXPECTED %d");
-    CHECK((read_buf[2]) == (0x02), "GOT %d EXPECTED %d");
-    CHECK((read_buf[3]) == (0x03), "GOT %d EXPECTED %d");
+    CHECK_EQ(read_buf[0], 0x00);
+    CHECK_EQ(read_buf[1], 0x01);
+    CHECK_EQ(read_buf[2], 0x02);
+    CHECK_EQ(read_buf[3], 0x03);
 
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Clean up */
     printf("  CLEANUP...\n");

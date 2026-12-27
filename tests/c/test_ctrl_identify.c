@@ -16,8 +16,8 @@ int main(void) {
     printf("  IDENTIFY...\n");
     _res = uci_ctrl_identify(buf, sizeof(buf));
     printf("  RESULT: %s\n", buf);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
     CHECK((buf) && (buf)[0], "EMPTY STRING");
 
     PASS();

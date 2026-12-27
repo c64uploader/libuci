@@ -33,7 +33,7 @@ int main(void) {
         FAIL("NET_ERROR");
     }
 
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_STATUS_OK();
 
     /* IP should not be 0.0.0.0 */
     if (ip[0] == 0 && ip[1] == 0 && ip[2] == 0 && ip[3] == 0) {

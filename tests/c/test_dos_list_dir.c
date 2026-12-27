@@ -18,12 +18,12 @@ int main(void) {
     /* Open root directory */
     printf("  CHDIR /...\n");
     _res = uci_dos_change_dir("/");
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     printf("  OPEN DIR...\n");
     _res = uci_dos_open_dir();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Read entries */
     entry_count = 0;

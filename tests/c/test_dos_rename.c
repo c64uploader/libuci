@@ -26,13 +26,13 @@ int main(void) {
     printf("  WRITE OLD FILE...\n");
     _res = uci_dos_open(UCI_FA_WRITE | UCI_FA_CREATE_ALWAYS, uci_s_au(old_name, "UCITEST_OLD.DAT"));
     printf("  OPEN RES=%d STATUS='%s'\n", _res, uci_last_status());
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_write(data, sizeof(data) - 1);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Delete target name in case it exists from a previous failed run */
     uci_dos_delete(uci_s_au(new_name, "UCITEST_NEW.DAT"));
@@ -41,8 +41,8 @@ int main(void) {
     printf("  RENAME...\n");
     _res = uci_dos_rename(uci_s_au(old_name, "UCITEST_OLD.DAT"), uci_s_au(new_name, "UCITEST_NEW.DAT"));
     printf("  RENAME RES=%d STATUS='%s'\n", _res, uci_last_status());
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Verify old name fails */
     printf("  VERIFY OLD GONE...\n");
@@ -56,10 +56,10 @@ int main(void) {
     /* Verify new name succeeds and contains correct data */
     printf("  VERIFY NEW...\n");
     _res = uci_dos_open(UCI_FA_READ, uci_s_au(new_name, "UCITEST_NEW.DAT"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     _res = uci_dos_read(read_buf, sizeof(read_buf), &bytes_read);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     if (bytes_read != sizeof(data) - 1) {
         FAIL("DATA_MISMATCH");
@@ -67,7 +67,7 @@ int main(void) {
     CHECK(memcmp(read_buf, data, sizeof(data) - 1) == 0, "MEM MISMATCH");
 
     _res = uci_dos_close();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Clean up */
     printf("  CLEANUP...\n");

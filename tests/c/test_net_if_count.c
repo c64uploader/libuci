@@ -16,8 +16,8 @@ int main(void) {
 
     printf("  GET INTERFACE COUNT...\n");
     _res = uci_net_get_interface_count(&count, names, sizeof(names));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     printf("  COUNT=%d NAMES='%s'\n", count, names);
 

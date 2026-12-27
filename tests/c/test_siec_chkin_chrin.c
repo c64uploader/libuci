@@ -30,8 +30,8 @@ int main(void) {
     /* Mount the D64 created by the Go harness */
     printf("  MOUNT DISK ON DRIVE 8...\n");
     _res = uci_dos_mount_disk(8, uci_s_au(fname, "UCITEST.D64"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Write test payload to TEST_DATA area ($C008) */
     printf("  WRITE PAYLOAD TO $C008...\n");
@@ -45,7 +45,7 @@ int main(void) {
     if (_res != UCI_SUCCESS) {
         printf("  SAVE FAILED: %s\n", uci_last_status());
         uci_dos_unmount_disk(8);
-        PASS();
+        FAIL("SIEC SAVE");
     }
 
     /* Open the file for reading via SoftIEC */
@@ -54,7 +54,7 @@ int main(void) {
     if (_res != UCI_SUCCESS) {
         printf("  OPEN FAILED: %s\n", uci_last_status());
         uci_dos_unmount_disk(8);
-        PASS();
+        FAIL("SIEC OPEN");
     }
 
     /* CHKIN: set up input channel and get prefetched data */
@@ -64,7 +64,7 @@ int main(void) {
         printf("  CHKIN FAILED: %s\n", uci_last_status());
         uci_siec_close(2);
         uci_dos_unmount_disk(8);
-        PASS();
+        FAIL("SIEC CHKIN");
     }
     printf("  PREFETCHED %d BYTES\n", prefetch_len);
 
@@ -77,10 +77,9 @@ int main(void) {
     /* Note: CHRIN (0x18) and CLRCHN (0x17) are not implemented in firmware.
      * Data is fully retrieved via CHKIN prefetch. */
     printf("  TOTAL READ: %d BYTES (FROM PREFETCH)\n", bytes_read);
-
-    /* Show first few bytes */
-    for (i = 0; i < bytes_read && i < 20; i++) {
-    }
+    CHECK_EQ(bytes_read, sizeof(test_payload));
+    CHECK(memcmp(read_buf, test_payload, sizeof(test_payload)) == 0,
+          "DATA_MISMATCH");
 
     /* Close */
     uci_siec_close(2);

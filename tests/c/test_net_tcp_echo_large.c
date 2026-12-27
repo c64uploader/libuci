@@ -73,8 +73,8 @@ int main(void) {
     printf("  OPENING TCP %s:%u...\n", host, (unsigned int)port);
     _res = uci_net_open_tcp(host, port, &socket_id);
     printf("  OPEN TCP: RES=%d STATUS=%s\n", _res, uci_last_status());
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     if (socket_id == 0) {
         FAIL("NET_ERROR");
@@ -148,7 +148,7 @@ int main(void) {
     /* Close socket */
     _res = uci_net_close_socket(socket_id);
     printf("  CLOSE: RES=%d\n", _res);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     PASS();
 }

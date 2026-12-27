@@ -76,8 +76,8 @@ int main(void) {
     printf("  OPENING TCP %s:%u...\n", host, (unsigned int)port);
     _res = uci_net_open_tcp(host, port, &socket_id);
     printf("  OPEN TCP: RES=%d STATUS=%s\n", _res, uci_last_status());
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     if (socket_id == 0) {
         FAIL("NET_ERROR");
@@ -97,7 +97,7 @@ int main(void) {
     printf("  SENDING HTTP GET (%d BYTES)...\n", http_get_len);
     _res = uci_net_write_socket(socket_id, (uint8_t *)http_get, http_get_len, &bytes_read);
     printf("  WRITE: RES=%d WRITTEN=%d STATUS=%s\n", _res, bytes_read, uci_last_status());
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     if (bytes_read != http_get_len) {
         printf("  WROTE %d, EXPECTED %d\n", bytes_read, http_get_len);

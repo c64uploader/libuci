@@ -36,7 +36,7 @@ func runC64Test(t *testing.T, prgName string, setup func(t *testing.T) (input []
 
 	prgPath := filepath.Join(prgDir, prgName)
 	if _, err := os.Stat(prgPath); os.IsNotExist(err) {
-		t.Fatalf("PRG not found: %s (run 'make' in tests/)", prgPath)
+		t.Fatalf("PRG not found: %s (run 'make build-tests')", prgPath)
 	}
 
 	passed, screen, err := RunTest(ctx, t, testClient, prgPath, input)
@@ -80,8 +80,8 @@ func TestDOS(t *testing.T) {
 	t.Run("ListDir", func(t *testing.T) { runC64Test(t, "test_dos_list_dir.prg", nil) })
 	t.Run("CreateDir", func(t *testing.T) { runC64Test(t, "test_dos_create_dir.prg", nil) })
 	t.Run("GetTime", func(t *testing.T) { runC64Test(t, "test_dos_get_time.prg", nil) })
-	t.Run("SetTime", func(t *testing.T) { runC64Test(t, "test_dos_set_time.prg", nil) })
-	t.Run("MountUnmount", func(t *testing.T) { runC64Test(t, "test_dos_mount_unmount.prg", setupSiecDisk) })
+	t.Run("SetTime", func(t *testing.T) { runC64Test(t, "test_dos_set_time.prg", setupSetTime) })
+	t.Run("MountUnmount", func(t *testing.T) { runC64Test(t, "test_dos_mount_unmount.prg", setupDisk) })
 	t.Run("FileInfo", func(t *testing.T) { runC64Test(t, "test_dos_file_info.prg", nil) })
 	t.Run("FileStat", func(t *testing.T) { runC64Test(t, "test_dos_file_stat.prg", nil) })
 	t.Run("SwapDisk", func(t *testing.T) { runC64Test(t, "test_dos_swap_disk.prg", nil) })
@@ -180,15 +180,50 @@ func TestSoftIEC(t *testing.T) {
 	t.Run("ChkoutChrout", func(t *testing.T) { runC64Test(t, "test_siec_chkout_chrout.prg", setupSiecDisk) })
 }
 
-// setupSiecDisk recreates the ucitest.d64 image used by the SoftIEC tests.
 func setupSiecDisk(t *testing.T) ([]byte, func()) {
-	ctx := context.Background()
-	_ = testClient.Drives.Unmount(ctx, ultimate.DriveA)
-	_ = deleteDeviceFile("/temp/ucitest.d64")
+	ctx := setupCtx(t)
+	drives, err := testClient.Drives.List(ctx)
+	if err != nil {
+		t.Fatalf("get drive state: %v", err)
+	}
+	if drives.SoftIEC == nil || !drives.SoftIEC.Enabled {
+		t.Skip("SoftIEC drive is disabled")
+	}
+	return setupDisk(t)
+}
+
+func setupDisk(t *testing.T) ([]byte, func()) {
+	ctx := setupCtx(t)
+	if err := testClient.Drives.Unmount(ctx, ultimate.DriveA); err != nil {
+		t.Fatalf("unmount drive A: %v", err)
+	}
+	if err := deleteDeviceFile("/temp/ucitest.d64"); err != nil {
+		t.Fatalf("clean up ucitest.d64: %v", err)
+	}
 	if err := testClient.Files.CreateD64(ctx, "/temp/ucitest.d64",
 		ultimate.CreateOptions{DiskName: "UCITEST", Tracks: 35}); err != nil {
-		t.Logf("warning: recreate ucitest.d64: %v", err)
+		t.Fatalf("create ucitest.d64: %v", err)
 	}
 	time.Sleep(100 * time.Millisecond)
-	return nil, nil
+	return nil, func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := testClient.Drives.Unmount(ctx, ultimate.DriveA); err != nil {
+			t.Errorf("unmount drive A: %v", err)
+		}
+		if err := deleteDeviceFile("/temp/ucitest.d64"); err != nil {
+			t.Errorf("clean up ucitest.d64: %v", err)
+		}
+	}
+}
+
+func setupSetTime(t *testing.T) ([]byte, func()) {
+	t.Helper()
+	restore := time.Now()
+	return []byte{
+		byte(restore.Year() >> 8), byte(restore.Year()),
+		byte(restore.Month()), byte(restore.Day()),
+		byte(restore.Hour()), byte(restore.Minute()),
+		byte(restore.Second()),
+	}, nil
 }

@@ -16,44 +16,44 @@ int main(void) {
     /* Enable drive A */
     printf("  ENABLE A...\n");
     _res = uci_ctrl_enable_disk_a();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Check power state reflects enabled */
     _res = uci_ctrl_disk_a_power(&powered);
     printf("  A POWER: %d\n", powered);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Disable drive A */
     printf("  DISABLE A...\n");
     _res = uci_ctrl_disable_disk_a();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Check power state */
     _res = uci_ctrl_disk_a_power(&powered);
     printf("  A POWER: %d\n", powered);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Enable drive B */
     printf("  ENABLE B...\n");
     _res = uci_ctrl_enable_disk_b();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     _res = uci_ctrl_disk_b_power(&powered);
     printf("  B POWER: %d\n", powered);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Disable drive B */
     printf("  DISABLE B...\n");
     _res = uci_ctrl_disable_disk_b();
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     _res = uci_ctrl_disk_b_power(&powered);
     printf("  B POWER: %d\n", powered);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
+    CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Restore drive A to enabled state */
     uci_ctrl_enable_disk_a();

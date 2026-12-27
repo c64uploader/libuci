@@ -56,4 +56,18 @@
         SIGNAL = 1; return 1; \
     }
 
+#define CHECK_EQ(got, want) \
+    if ((got) != (want)) { \
+        printf("  FAIL GOT %d WANT %d (LINE %d)\n", \
+               (int)(got), (int)(want), __LINE__); \
+        SIGNAL = 1; return 1; \
+    }
+
+#define CHECK_STATUS_OK() \
+    if (!uci_last_status_ok()) { \
+        printf("  FAIL STATUS %s (LINE %d)\n", \
+               uci_last_status(), __LINE__); \
+        SIGNAL = 1; return 1; \
+    }
+
 #endif

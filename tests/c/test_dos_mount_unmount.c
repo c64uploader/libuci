@@ -21,14 +21,14 @@ int main(void) {
      * The Go harness creates this D64 file before running the test. */
     printf("  MOUNT D64...\n");
     _res = uci_dos_mount_disk(8, uci_s_au(fname, "UCITEST.D64"));
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Unmount */
     printf("  UNMOUNT...\n");
     _res = uci_dos_unmount_disk(8);
-    CHECK((_res) == (UCI_SUCCESS), "GOT %d EXPECTED %d");
-    CHECK(uci_last_status_ok(), "STATUS: %s");
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK_STATUS_OK();
 
     /* Test invalid drive ID - unmounting an already unmounted drive should succeed or fail gracefully.
      * We test that the function doesn't crash. */
