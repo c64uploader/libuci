@@ -70,7 +70,11 @@ uci_err_t http_get(const char *host, uint16_t port, const char *path,
         if (got > 0) {
             total += got;
         }
-        if (got == 0 || res != UCI_SUCCESS) {
+        if (res != UCI_SUCCESS) {
+            uci_net_close_socket(socket_id);
+            return res;
+        }
+        if (got == 0) {
             break;
         }
     }

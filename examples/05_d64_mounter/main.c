@@ -7,19 +7,16 @@
  *
  * Concept Primer:
  *   D64 files are standard 170 KB 1541 floppy disk images containing 35 tracks of CBM IEC sector data.
- *   SoftIEC is the Ultimate device's virtual floppy drive controller. It allows the C64 to interact with
- *   virtual floppy drives using standard CBM KERNAL secondary addresses (0=LOAD, 1=SAVE, 2=Directory, 15=Command).
- *   This example queries available drives, mounts a D64 disk image into drive 8, and reads its directory listing.
+ *   The Ultimate can mount an image in a virtual drive, and its DOS target can also open the image
+ *   like a directory. This example mounts a D64 disk image into drive 8 and lists the files in it.
  *
  * Demonstrates:
  *   - Drive discovery (uci_ctrl_get_drvinfo)
  *   - Disk image mounting (uci_dos_mount_disk)
- *   - High-level SoftIEC directory listing (uci_siec_open_dir, uci_siec_read_dir, uci_siec_close_dir)
- *   - Combining DOS and SoftIEC targets in one program
+ *   - DOS directory listing (uci_dos_change_dir, uci_dos_open_dir, uci_dos_read_dir)
  */
 
 #include <stdio.h>
-#include <string.h>
 #include <stdint.h>
 #include "uci.h"
 #include "uci_codec.h"
@@ -27,11 +24,16 @@
 /* Disk image to mount - must exist on the Ultimate's storage */
 #define D64_PATH "/temp/demo.d64"
 
+/* FAT attribute of the disk name, which is listed before the files */
+#define ATTR_VOLUME 0x08
+
 int main(void) {
     uint8_t res;
     uint8_t drv_count = 0;
     uci_drive_entry_t drives[4];
-    uci_dir_entry_t dir_entry;
+    uint8_t attrib = 0;
+    char name[32];
+    char path[32];
 
     printf("*** DISK IMAGE EXPLORER ***\n\n");
 
@@ -47,33 +49,30 @@ int main(void) {
 
     /* Step 2: Mount the D64 image to virtual drive 8. */
     printf("MOUNTING: %s\n", D64_PATH);
-    res = uci_dos_mount_disk(UCI_DRIVE_8, D64_PATH);
+    uci_s_au(path, D64_PATH);
+    res = uci_dos_mount_disk(UCI_DRIVE_8, path);
     if (res != UCI_SUCCESS) {
         printf("MOUNT FAILED: %s\n", uci_last_status());
         return 1;
     }
     printf("MOUNTED ON DRIVE 8\n\n");
 
-    /* Step 3: Open and iterate the directory listing via SoftIEC high-level API. */
-    res = uci_siec_open_dir(UCI_DRIVE_8);
-    if (res != UCI_SUCCESS) {
-        printf("DIR OPEN FAILED: %s\n", uci_last_status());
-        uci_dos_unmount_disk(UCI_DRIVE_8);
-        return 1;
+    /* Step 3: Enter the image and list its files. */
+    res = uci_dos_change_dir(path);
+    if (res == UCI_SUCCESS) res = uci_dos_open_dir();
+    if (res == UCI_SUCCESS) {
+        printf("FILES:\n");
+        while ((res = uci_dos_read_dir(&attrib, name, sizeof(name))) == UCI_SUCCESS) {
+            if (!(attrib & ATTR_VOLUME)) printf("  %s\n", uci_s_d(name, name));
+        }
     }
-
-    printf("FILES:\n");
-    printf("BLOCKS  TYPE  NAME\n");
-    printf("------  ----  ----------------\n");
-
-    while ((res = uci_siec_read_dir(&dir_entry)) == UCI_SUCCESS) {
-        static char display_name[32];
-        printf("  %4u  %-4s  %s\n", dir_entry.blocks, dir_entry.type, uci_s_d(display_name, dir_entry.filename));
+    if (res != UCI_ERR_END_OF_LISTING) {
+        printf("LISTING FAILED: %s\n", uci_last_status());
     }
 
     /* Clean up */
-    uci_siec_close_dir();
     uci_dos_unmount_disk(UCI_DRIVE_8);
+    if (res != UCI_ERR_END_OF_LISTING) return 1;
 
     printf("\nDISK EXPLORER COMPLETE!\n");
     return 0;

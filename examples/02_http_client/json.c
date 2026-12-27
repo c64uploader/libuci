@@ -15,6 +15,7 @@ const char *json_get(const char *json, const char *key, char *dst, uint8_t max_l
     const char *p = json;
     uint8_t klen;
     uint8_t i;
+    const char *end;
 
     if (!json || !key || !dst || max_len == 0) {
         return NULL;
@@ -27,21 +28,22 @@ const char *json_get(const char *json, const char *key, char *dst, uint8_t max_l
             p = strchr(p + klen, ':');
             if (!p) break;
             p++;
-            /* Skip whitespace and optional opening quote */
-            while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' || *p == '"') {
+            while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') {
+                p++;
+            }
+            /* A quoted value ends at the closing quote, other values at a delimiter */
+            end = ",}] \t\r\n";
+            if (*p == '"') {
+                end = "\"";
                 p++;
             }
             i = 0;
             /* Copy value, unescaping simple backslash escape sequences */
-            while (*p && *p != '"' && *p != ',' && *p != '}' && *p != ']' && i < max_len - 1) {
+            while (*p && !strchr(end, *p) && i < max_len - 1) {
                 if (*p == '\\' && p[1]) {
                     p++; /* Skip escape backslash */
                 }
                 dst[i++] = *p++;
-            }
-            /* Trim trailing whitespace for primitive non-quoted values */
-            while (i > 0 && (dst[i - 1] == ' ' || dst[i - 1] == '\t' || dst[i - 1] == '\r' || dst[i - 1] == '\n')) {
-                i--;
             }
             dst[i] = '\0';
             return dst;

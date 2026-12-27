@@ -1,5 +1,5 @@
 # 05_d64_mounter - Disk Image Explorer
-# Modules: core codec ctrl dos siec
+# Modules: core codec ctrl dos
 ifeq ($(origin CC),default)
 CC       = cl65
 endif
@@ -8,7 +8,7 @@ LIBUCI   = ../..
 IS_OSCAR := $(findstring oscar,$(notdir $(CC)))
 COMPILER_ID := $(if $(IS_OSCAR),oscar64,cc65)
 BUILD    = build/$(COMPILER_ID)
-SRCS     = main.c $(LIBUCI)/src/core.c $(LIBUCI)/src/codec.c $(LIBUCI)/src/ctrl.c $(LIBUCI)/src/dos.c $(LIBUCI)/src/siec.c
+SRCS     = main.c $(LIBUCI)/src/core.c $(LIBUCI)/src/codec.c $(LIBUCI)/src/ctrl.c $(LIBUCI)/src/dos.c
 HEADERS  = $(wildcard $(LIBUCI)/include/*.h) $(LIBUCI)/src/internal.h
 PRG      = $(BUILD)/05_d64_mounter.prg
 LIBUCI_LIB = $(LIBUCI)/build/cc65/libuci.lib
