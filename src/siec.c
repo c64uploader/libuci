@@ -8,7 +8,7 @@
  * Lets the C64 load programs from and save programs to the
  * Ultimate device's storage the same way it would use a real
  * floppy drive.  Supports LOAD, SAVE, OPEN, CLOSE, CHKIN, and
- * CHKOUT operations as well as a "mount and load" shortcut.
+ * CHKOUT operations.
  */
 
 #include "uci.h"
@@ -24,8 +24,6 @@
 #define SIEC_CMD_CLOSE         0x14
 #define SIEC_CMD_CHKIN         0x15
 #define SIEC_CMD_CHKOUT        0x16
-#define SIEC_CMD_LOAD_MOUNT_SU 0x1A
-#define SIEC_CMD_LOAD_MOUNT_EX 0x1B
 
 /* Binary status codes from SoftIEC */
 #define SIEC_STATUS_OK              0x00
@@ -204,53 +202,6 @@ uci_err_t uci_siec_chkin(uci_sec_addr_t sec_addr, uint8_t *prefetch,
 uci_err_t uci_siec_chkout(uci_sec_addr_t sec_addr, const uint8_t *data, uint16_t len) {
     return uci_write_data_cmd(UCI_TARGET_SOFTIEC, SIEC_CMD_CHKOUT,
                               (uint8_t)sec_addr, 0x00, data, len);
-}
-
-uci_err_t uci_siec_load_mount_su(uci_sec_addr_t sec_addr, bool verify, uint16_t load_addr,
-                                 uint16_t end_addr, const char *filename,
-                                 uint16_t *start_addr) {
-    uint8_t reply[2];
-    uint16_t reply_len;
-    uci_err_t res;
-
-    res = uci_start_cmd(UCI_TARGET_SOFTIEC, SIEC_CMD_LOAD_MOUNT_SU);
-    if (res != UCI_SUCCESS) return res;
-    uci_write_cmd_byte((uint8_t)sec_addr);
-    uci_write_cmd_byte(verify ? 1 : 0);
-    uci_write_cmd_byte(load_addr & 0xFF);
-    uci_write_cmd_byte((load_addr >> 8) & 0xFF);
-    uci_write_cmd_byte(end_addr & 0xFF);
-    uci_write_cmd_byte((end_addr >> 8) & 0xFF);
-    uci_write_cstr(filename);
-
-    res = uci_execute_cmd_raw(reply, sizeof(reply), &reply_len);
-    if (res != UCI_SUCCESS) return res;
-    res = siec_status_to_error();
-    if (res != UCI_SUCCESS) return res;
-    if (start_addr && reply_len >= 2) {
-        *start_addr = (uint16_t)reply[0] | ((uint16_t)reply[1] << 8);
-    }
-    return UCI_SUCCESS;
-}
-
-uci_err_t uci_siec_load_mount_ex(uci_sec_addr_t sec_addr, bool verify, uint16_t *end_addr) {
-    uint8_t reply[3];
-    uint16_t reply_len;
-    uci_err_t res;
-
-    res = uci_start_cmd(UCI_TARGET_SOFTIEC, SIEC_CMD_LOAD_MOUNT_EX);
-    if (res != UCI_SUCCESS) return res;
-    uci_write_cmd_byte((uint8_t)sec_addr);
-    uci_write_cmd_byte(verify ? 1 : 0);
-
-    res = uci_execute_cmd_raw(reply, sizeof(reply), &reply_len);
-    if (res != UCI_SUCCESS) return res;
-    res = siec_status_to_error();
-    if (res != UCI_SUCCESS) return res;
-    if (!verify && end_addr && reply_len >= 3) {
-        *end_addr = (uint16_t)reply[1] | ((uint16_t)reply[2] << 8);
-    }
-    return UCI_SUCCESS;
 }
 
 /* High-level SoftIEC Directory Listing */

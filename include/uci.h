@@ -589,25 +589,4 @@ uci_err_t uci_siec_chkin(uci_sec_addr_t sec_addr, uint8_t *prefetch,
  */
 uci_err_t uci_siec_chkout(uci_sec_addr_t sec_addr, const uint8_t *data, uint16_t len);
 
-/* Like uci_siec_load_su, but auto-mounts the disk image containing the file.
- *
- * sec_addr   - Secondary address (UCI_SEC_LOAD, etc.).
- * verify     - If true, verify instead of load.
- * load_addr  - Start address for loading.
- * end_addr   - End address for loading.
- * filename   - Uppercase ASCII.
- * start_addr - Receives the actual start address.
- */
-uci_err_t uci_siec_load_mount_su(uci_sec_addr_t sec_addr, bool verify, uint16_t load_addr,
-                                 uint16_t end_addr, const char *filename,
-                                 uint16_t *start_addr);
-
-/* Like uci_siec_load_ex, but for a load set up by load_mount_su.
- *
- * sec_addr - Secondary address from uci_siec_load_mount_su.
- * verify   - If true, verify instead of load.
- * end_addr - Receives the actual end address.
- */
-uci_err_t uci_siec_load_mount_ex(uci_sec_addr_t sec_addr, bool verify, uint16_t *end_addr);
-
 #endif /* UCI_H */

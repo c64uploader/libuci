@@ -1066,12 +1066,6 @@ Notes:    If secondary_addr has the high nibble set to 0xF0 (0xF0–0xFF), it be
           Otherwise, it writes the payload data to the channel.
 ```
 
-#### **0x1A - SOFTIEC_CMD_LOAD_MOUNT_SU** / **0x1B - SOFTIEC_CMD_LOAD_MOUNT_EX**
-```
-Command:  [0x05, 0x1A or 0x1B, ...]
-Notes:    Identical layout and behavior to SOFTIEC_CMD_LOAD_SU / LOAD_EX, but also mounts the containing disk image automatically.
-```
-
 You can find the SoftIEC target implementation in [software/io/command_interface/softiec_target.cc](https://github.com/GideonZ/1541ultimate/blob/master/software/io/command_interface/softiec_target.cc) and [software/io/command_interface/softiec_target.h](https://github.com/GideonZ/1541ultimate/blob/master/software/io/command_interface/softiec_target.h).
 
 ---
