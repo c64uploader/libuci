@@ -313,8 +313,11 @@ static uci_err_t uci_execute_cmd_v_common(uci_iov_t *iovs, uint8_t iov_count,
         state = status & STAT_STATE_BITS;
 
         if (state == STAT_STATE_MORE || state == STAT_STATE_LAST) {
-            while (*(volatile uint8_t *)(uci_base + 0) & STAT_DATA_AV) {
+            uint16_t block_read = 0;
+            while (block_read < UCI_REPLY_BUF_MAX &&
+                   (*(volatile uint8_t *)(uci_base + 0) & STAT_DATA_AV)) {
                 uint8_t r_byte = *(volatile uint8_t *)(uci_base + 2);
+                block_read++;
                 /* Advance past full iovecs */
                 while (cur_iov < iov_count && iov_off >= iovs[cur_iov].cap) {
                     cur_iov++;

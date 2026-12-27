@@ -392,7 +392,8 @@ uci_err_t uci_net_close_socket(uint8_t socket_id);
  *              conversion is performed.  When exchanging text
  *              with a remote endpoint, be aware of the expected
  *              encoding.
- * max_len    - Size of buf.
+ * max_len    - Size of buf. Any size is accepted, but one call may return
+ *              fewer bytes than are waiting.
  * bytes_read - Receives actual number of bytes read.
  */
 uci_err_t uci_net_read_socket(uint8_t socket_id, uint8_t *buf, uint16_t max_len, uint16_t *bytes_read);

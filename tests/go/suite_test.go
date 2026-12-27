@@ -112,8 +112,7 @@ func TestNet(t *testing.T) {
 	})
 	t.Run("TcpEchoLarge", func(t *testing.T) {
 		runC64Test(t, "test_net_tcp_echo_large.prg", func(t *testing.T) ([]byte, func()) {
-			// Server writes 600 bytes (byte i = i&0xFF) then closes.
-			server, err := NewTCPServer(ModeSendPayload, 600)
+			server, err := NewTCPServer(ModeSendPayload, 6000)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -122,7 +121,7 @@ func TestNet(t *testing.T) {
 				server.Stop()
 				t.Skipf("cannot determine local IP: %v", err)
 			}
-			t.Logf("TCP payload server at %s:%d (600 bytes)", localIP, server.Port())
+			t.Logf("TCP payload server at %s:%d (6000 bytes)", localIP, server.Port())
 			return prepareEchoServerInfo(localIP, server.Port(), 0), server.Stop
 		})
 	})

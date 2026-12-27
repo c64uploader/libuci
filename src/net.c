@@ -152,6 +152,7 @@ static uint8_t parse_status_errno(const char *s) {
 
 uci_err_t uci_net_read_socket(uint8_t socket_id, uint8_t *buf, uint16_t max_len, uint16_t *bytes_read) {
     uci_err_t res;
+    uint16_t request_len;
     uint16_t total_read;
     uint16_t actual_len;
     uci_timer_t timer;
@@ -162,14 +163,15 @@ uci_err_t uci_net_read_socket(uint8_t socket_id, uint8_t *buf, uint16_t max_len,
 
     iovs[0].buf = hdr;  iovs[0].cap = 2;
     iovs[1].buf = buf;  iovs[1].cap = max_len;
+    request_len = max_len;
 
     uci_timer_start(&timer, UCI_READ_TIMEOUT_SECS);
     while (1) {
         res = uci_start_cmd(UCI_TARGET_NETWORK, NET_CMD_READ);
         if (res != UCI_SUCCESS) { if (bytes_read) *bytes_read = 0; return res; }
         uci_write_cmd_byte(socket_id);
-        uci_write_cmd_byte(max_len & 0xFF);
-        uci_write_cmd_byte((max_len >> 8) & 0xFF);
+        uci_write_cmd_byte(request_len & 0xFF);
+        uci_write_cmd_byte((request_len >> 8) & 0xFF);
 
         /* The firmware prepends a 2-byte length prefix to the reply.
          * Route those 2 bytes into hdr[] and the payload directly into
@@ -178,6 +180,11 @@ uci_err_t uci_net_read_socket(uint8_t socket_id, uint8_t *buf, uint16_t max_len,
 
         if (res == UCI_ERR_STATUS) {
             uint8_t code = uci_last_status_code();
+            /* Status 82 = request too long.  The limit depends on the firmware. */
+            if (code == 82 && request_len > UCI_NET_READ_MAX) {
+                request_len = UCI_NET_READ_MAX;
+                continue;
+            }
             /*
              * Status 2 = "NO DATA: <errno>". Retry only on EWOULDBLOCK (11),
              * meaning the socket is open with no data queued yet. Other

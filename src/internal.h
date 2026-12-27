@@ -49,6 +49,10 @@ extern bool     uci_dir_stream_active;
 /* The device drops whatever is written past the first 895 command bytes. */
 #define UCI_CMD_BUF_MAX       895U
 #define UCI_CMD_DATA_MAX      (UCI_CMD_BUF_MAX - 4U) /* target, command, two parameters */
+/* The read pointer stops on the last byte of a full reply buffer, so
+ * STAT_DATA_AV stays set. */
+#define UCI_REPLY_BUF_MAX     896U
+#define UCI_NET_READ_MAX      (UCI_REPLY_BUF_MAX - 2U) /* after the length prefix */
 
 #define UCI_POLL_LIMIT        60000U
 #define UCI_CMD_TIMEOUT_SECS  20

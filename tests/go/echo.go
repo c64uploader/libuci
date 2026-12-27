@@ -18,7 +18,7 @@ type ServerMode int
 const (
 	// ModeEcho echoes every byte received back to the sender (true echo).
 	ModeEcho ServerMode = iota
-	// ModeSendPayload writes PayloadSize bytes where byte i = i&0xFF,
+	// ModeSendPayload writes PayloadSize bytes where byte i = i + (i >> 8),
 	// then closes the connection.  Used by the large-payload receive test.
 	ModeSendPayload
 	// ModeHTTPResponder reads the HTTP request headers up to the blank
@@ -100,18 +100,19 @@ func (s *TCPServer) echo(c net.Conn) {
 	}
 }
 
-// writePayload writes payload bytes where byte i = i&0xFF, then returns
+// writePayload writes payload bytes where byte i = i + (i >> 8), then returns
 // so the deferred Close fires.
 func (s *TCPServer) writePayload(w io.Writer) {
 	buf := make([]byte, 256)
-	for i := range buf {
-		buf[i] = byte(i)
-	}
 	written := 0
 	for written < s.payload {
 		n := s.payload - written
 		if n > len(buf) {
 			n = len(buf)
+		}
+		for i := 0; i < n; i++ {
+			offset := written + i
+			buf[i] = byte(offset + offset>>8)
 		}
 		nn, err := w.Write(buf[:n])
 		written += nn
