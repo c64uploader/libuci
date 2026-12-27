@@ -30,9 +30,9 @@ int main(void) {
         FAIL("WRONG_STATUS_CODE");
     }
 
-    /* uci_last_status_ok() should return false for non-00 status */
-    if (uci_last_status_ok()) {
-        FAIL("UNEXPECTED_OK");
+    /* Reset clears the error state even though there is no text status. */
+    if (!uci_last_status_ok()) {
+        FAIL("UNEXPECTED_ERROR");
     }
 
     /* Now trigger a command that produces a "00,..." success status */

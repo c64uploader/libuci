@@ -42,15 +42,8 @@ typedef enum { DIR_IDLE, DIR_STREAMING, DIR_DONE_PENDING } dir_state_t;
 static dir_state_t dir_state;
 
 uci_err_t uci_dos_identify(char *buf, uint16_t max_len) {
-    uint16_t reply_len;
-    uci_err_t res;
-    res = uci_start_cmd(UCI_TARGET_DOS, DOS_CMD_IDENTIFY);
-    if (res != UCI_SUCCESS) return res;
-    res = uci_execute_cmd((uint8_t *)buf, max_len - 1, &reply_len);
-    if (res == UCI_SUCCESS) {
-        buf[reply_len] = '\0';
-    }
-    return res;
+    return uci_execute_text_cmd(UCI_TARGET_DOS, DOS_CMD_IDENTIFY,
+                                buf, max_len);
 }
 
 uci_err_t uci_dos_open(uint8_t mode, const char *filename) {
@@ -132,15 +125,8 @@ uci_err_t uci_dos_change_dir(const char *path) {
 }
 
 uci_err_t uci_dos_get_path(char *buf, uint16_t max_len) {
-    uint16_t reply_len;
-    uci_err_t res;
-    res = uci_start_cmd(UCI_TARGET_DOS, DOS_CMD_GET_PATH);
-    if (res != UCI_SUCCESS) return res;
-    res = uci_execute_cmd((uint8_t *)buf, max_len - 1, &reply_len);
-    if (res == UCI_SUCCESS) {
-        buf[reply_len] = '\0';
-    }
-    return res;
+    return uci_execute_text_cmd(UCI_TARGET_DOS, DOS_CMD_GET_PATH,
+                                buf, max_len);
 }
 
 uci_err_t uci_dos_open_dir(void) {
@@ -160,7 +146,8 @@ uci_err_t uci_dos_read_dir(uint8_t *attrib, char *filename_buf, uint16_t max_len
     uint8_t ch;
     uint8_t cur_state;
 
-    if (uci_base == 0) return UCI_ERR_NO_INTERFACE;
+    if (uci_base == 0) return uci_fail(UCI_ERR_NO_INTERFACE);
+    if (filename_buf && max_len == 0) return UCI_ERR_PARAM;
 
     if (dir_state == DIR_DONE_PENDING) {
         dir_state = DIR_IDLE;
@@ -185,13 +172,14 @@ uci_err_t uci_dos_read_dir(uint8_t *attrib, char *filename_buf, uint16_t max_len
         if (status == 0xFF) {
             dir_state = DIR_IDLE;
             uci_dir_stream_active = false;
-            return UCI_ERR_LATCH;
+            return uci_fail(UCI_ERR_LATCH);
         }
         if ((status & STAT_STATE_BITS) == STAT_STATE_BUSY) {
             if (uci_timer_expired(&timer)) {
+                *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
                 dir_state = DIR_IDLE;
                 uci_dir_stream_active = false;
-                return UCI_ERR_TIMEOUT;
+                return uci_fail(UCI_ERR_TIMEOUT);
             }
             {
                 volatile uint16_t delay_c;
@@ -231,7 +219,7 @@ uci_err_t uci_dos_read_dir(uint8_t *attrib, char *filename_buf, uint16_t max_len
 
     dir_state = DIR_IDLE;
     uci_dir_stream_active = false;
-    return UCI_ERR_HARDWARE;
+    return uci_fail(UCI_ERR_HARDWARE);
 }
 
 uci_err_t uci_dos_create_dir(const char *dirname) {
@@ -245,13 +233,12 @@ uci_err_t uci_dos_create_dir(const char *dirname) {
 uci_err_t uci_dos_get_time(uci_time_format_t format, char *buf, uint16_t max_len) {
     uint16_t reply_len;
     uci_err_t res;
+    if (max_len == 0) return UCI_ERR_PARAM;
     res = uci_start_cmd(UCI_TARGET_DOS, DOS_CMD_GET_TIME);
     if (res != UCI_SUCCESS) return res;
     uci_write_cmd_byte((uint8_t)format);
     res = uci_execute_cmd((uint8_t *)buf, max_len - 1, &reply_len);
-    if (res == UCI_SUCCESS) {
-        buf[reply_len] = '\0';
-    }
+    if (res == UCI_SUCCESS) buf[reply_len] = '\0';
     return res;
 }
 
@@ -286,7 +273,7 @@ static uci_err_t uci_dos_read_file_info(uci_file_info_t *info) {
 
     res = uci_execute_cmd_v(iovs, 4, &total);
     if (res != UCI_SUCCESS) return res;
-    if (total < 12) return UCI_ERR_PARAM;
+    if (total < 12) return uci_fail(UCI_ERR_HARDWARE);
 
     info->ext[3] = '\0';
 
@@ -341,13 +328,6 @@ uci_err_t uci_dos_set_time(uint16_t year, uint8_t month, uint8_t day,
 }
 
 uci_err_t uci_dos_copy_home_path(char *buf, uint16_t max_len) {
-    uint16_t reply_len;
-    uci_err_t res;
-    res = uci_start_cmd(UCI_TARGET_DOS, DOS_CMD_COPY_HOME_PATH);
-    if (res != UCI_SUCCESS) return res;
-    res = uci_execute_cmd((uint8_t *)buf, max_len - 1, &reply_len);
-    if (res == UCI_SUCCESS) {
-        buf[reply_len] = '\0';
-    }
-    return res;
+    return uci_execute_text_cmd(UCI_TARGET_DOS, DOS_CMD_COPY_HOME_PATH,
+                                buf, max_len);
 }

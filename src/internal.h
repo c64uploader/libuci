@@ -73,6 +73,14 @@ bool uci_timer_expired(uci_timer_t *t);
 /* Low-level handshake - implemented in core.c */
 
 uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd);
+
+/* Marks the last command as failed and returns err. */
+uci_err_t uci_fail(uci_err_t err);
+
+/* Runs a command without arguments and stores its reply as a string. */
+uci_err_t uci_execute_text_cmd(uci_target_id_t target, uint8_t cmd,
+                               char *buf, uint16_t max_len);
+
 void      uci_write_cmd_byte(uint8_t byte);
 void      uci_write_cmd_bytes(const uint8_t *buf, uint16_t len);
 void      uci_write_cstr(const char *str);
@@ -93,17 +101,13 @@ typedef struct {
  * UCI_ERR_STATUS on any non-success status string. */
 uci_err_t uci_execute_cmd(uint8_t *reply_buf, uint16_t reply_max, uint16_t *reply_len);
 
-/* Raw execute: identical protocol but skips the text-status check.
- * For targets that return binary status codes (SoftIEC).  The caller
- * must inspect uci_last_status_buf[0] manually.  Still sets
- * uci_error_flag on hardware errors and still populates
- * uci_last_status_buf. */
+/* Raw execute: identical protocol but skips the status check. */
 uci_err_t uci_execute_cmd_raw(uint8_t *reply_buf, uint16_t reply_max, uint16_t *reply_len);
 
-/* Like uci_execute_cmd_raw, but stops when reply_buf is full and leaves the
+/* Like uci_execute_cmd, but stops when reply_buf is full and leaves the
  * rest of the reply for the next command. */
-uci_err_t uci_execute_cmd_raw_limit(uint8_t *reply_buf, uint16_t reply_max,
-                                    uint16_t *reply_len);
+uci_err_t uci_execute_cmd_limit(uint8_t *reply_buf, uint16_t reply_max,
+                                uint16_t *reply_len);
 
 /* Vector execute: scatter reply bytes into iovs[0..iov_count-1].
  * Each iovec receives up to its cap bytes (buf==NULL discards).  Bytes

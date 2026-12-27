@@ -60,6 +60,7 @@ func runC64Test(t *testing.T, prgName string, setup func(t *testing.T) (input []
 // Core
 
 func TestCore(t *testing.T) {
+	t.Run("Params", func(t *testing.T) { runC64Test(t, "test_core_params.prg", nil) })
 	t.Run("Init", func(t *testing.T) { runC64Test(t, "test_core_init.prg", nil) })
 	t.Run("GetBase", func(t *testing.T) { runC64Test(t, "test_core_get_base.prg", nil) })
 	t.Run("Reset", func(t *testing.T) { runC64Test(t, "test_core_reset.prg", nil) })

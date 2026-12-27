@@ -93,7 +93,7 @@ static uci_err_t uci_reset_common(void) {
     uint8_t status;
     uci_err_t res = UCI_SUCCESS;
 
-    if (uci_base == 0) return UCI_ERR_NO_INTERFACE;
+    if (uci_base == 0) return uci_fail(UCI_ERR_NO_INTERFACE);
 
     *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
     uci_timer_start(&timer, UCI_CMD_TIMEOUT_SECS);
@@ -123,7 +123,7 @@ static uci_err_t uci_reset_common(void) {
         *(volatile uint8_t *)(uci_base + 0) = CTL_CLR_ERR;
     }
 
-    uci_error_flag = false;
+    uci_error_flag = (res != UCI_SUCCESS);
     uci_last_status_buf[0] = '\0';
     uci_dir_stream_active = false;
     return res;
@@ -144,7 +144,7 @@ uci_err_t uci_init(void) {
         uci_base = 0xDFFC;
     } else {
         uci_base = 0;
-        return UCI_ERR_NO_INTERFACE;
+        return uci_fail(UCI_ERR_NO_INTERFACE);
     }
 
     return uci_reset_common();
@@ -171,8 +171,12 @@ uint8_t uci_last_status_code(void) {
 }
 
 bool uci_last_status_ok(void) {
-    uint8_t code = uci_last_status_code();
-    return (code == 0);
+    return !uci_error_flag;
+}
+
+uci_err_t uci_fail(uci_err_t err) {
+    uci_error_flag = true;
+    return err;
 }
 
 /* Low-level handshake */
@@ -182,7 +186,7 @@ uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
     uci_timer_t timer;
     bool abort_sent = false;
 
-    if (uci_base == 0) return UCI_ERR_NO_INTERFACE;
+    if (uci_base == 0) return uci_fail(UCI_ERR_NO_INTERFACE);
 
     if (uci_dir_stream_active) {
         uci_reset();
@@ -194,7 +198,7 @@ uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
     uci_timer_start(&timer, UCI_CMD_TIMEOUT_SECS);
     for (;;) {
         status = *(volatile uint8_t *)(uci_base + 0);
-        if (status == 0xFF) return UCI_ERR_LATCH;
+        if (status == 0xFF) return uci_fail(UCI_ERR_LATCH);
         if (status & STAT_ERROR) {
             *(volatile uint8_t *)(uci_base + 0) = CTL_CLR_ERR;
         }
@@ -208,7 +212,7 @@ uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
             *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
             abort_sent = true;
         }
-        if (uci_timer_expired(&timer)) return UCI_ERR_TIMEOUT;
+        if (uci_timer_expired(&timer)) return uci_fail(UCI_ERR_TIMEOUT);
         {
             volatile uint16_t delay_c;
             for (delay_c = 0; delay_c < 250; delay_c++);
@@ -222,6 +226,19 @@ uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
     *(volatile uint8_t *)(uci_base + 1) = cmd;
 
     return UCI_SUCCESS;
+}
+
+uci_err_t uci_execute_text_cmd(uci_target_id_t target, uint8_t cmd,
+                               char *buf, uint16_t max_len) {
+    uint16_t reply_len;
+    uci_err_t res;
+
+    if (max_len == 0) return UCI_ERR_PARAM;
+    res = uci_start_cmd(target, cmd);
+    if (res != UCI_SUCCESS) return res;
+    res = uci_execute_cmd((uint8_t *)buf, max_len - 1, &reply_len);
+    if (res == UCI_SUCCESS) buf[reply_len] = '\0';
+    return res;
 }
 
 void uci_write_cmd_byte(uint8_t byte) {
@@ -287,9 +304,12 @@ static uci_err_t uci_execute_cmd_v_common(uci_iov_t *iovs, uint8_t iov_count,
         uci_timer_start(&timer, UCI_CMD_TIMEOUT_SECS);
         do {
             status = *(volatile uint8_t *)(uci_base + 0);
-            if (status == 0xFF) return UCI_ERR_LATCH;
+            if (status == 0xFF) return uci_fail(UCI_ERR_LATCH);
             if ((status & STAT_STATE_BITS) == STAT_STATE_BUSY) {
-                if (uci_timer_expired(&timer)) return UCI_ERR_TIMEOUT;
+                if (uci_timer_expired(&timer)) {
+                    *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
+                    return uci_fail(UCI_ERR_TIMEOUT);
+                }
                 {
                     volatile uint16_t delay_c;
                     for (delay_c = 0; delay_c < 250; delay_c++);
@@ -345,22 +365,19 @@ static uci_err_t uci_execute_cmd_v_common(uci_iov_t *iovs, uint8_t iov_count,
                 break;
             }
         } else {
-            uci_error_flag = true;
-            return UCI_ERR_HARDWARE;
+            return uci_fail(UCI_ERR_HARDWARE);
         }
     }
 
     if (total_read) *total_read = got;
 
-    if (uci_error_flag) {
-        return UCI_ERR_HARDWARE;
-    }
+    if (uci_error_flag) return UCI_ERR_HARDWARE;
 
     if (check_text_status) {
+        /* Success is no status, a binary 0 (SoftIEC) or "00,...". */
         if (uci_last_status_buf[0] != '\0' &&
             !(uci_last_status_buf[0] == '0' && uci_last_status_buf[1] == '0' && uci_last_status_buf[2] == ',')) {
-            uci_error_flag = true;
-            return UCI_ERR_STATUS;
+            return uci_fail(UCI_ERR_STATUS);
         }
     }
 
@@ -393,14 +410,14 @@ uci_err_t uci_execute_cmd_raw(uint8_t *reply_buf, uint16_t reply_max, uint16_t *
     return res;
 }
 
-uci_err_t uci_execute_cmd_raw_limit(uint8_t *reply_buf, uint16_t reply_max,
-                                    uint16_t *reply_len) {
+uci_err_t uci_execute_cmd_limit(uint8_t *reply_buf, uint16_t reply_max,
+                                uint16_t *reply_len) {
     uci_iov_t iov;
     uint16_t total;
     uci_err_t res;
     iov.buf = reply_buf;
     iov.cap = reply_max;
-    res = uci_execute_cmd_v_common(&iov, 1, &total, false, true);
+    res = uci_execute_cmd_v_common(&iov, 1, &total, true, true);
     if (reply_len) *reply_len = total;
     return res;
 }

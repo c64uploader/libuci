@@ -17,7 +17,8 @@
 typedef enum {
     UCI_SUCCESS           = 0,     /* Success */
     UCI_ERR_NO_INTERFACE   = 1,    /* No Ultimate device found */
-    UCI_ERR_TIMEOUT        = 2,    /* Device did not respond in time */
+    UCI_ERR_TIMEOUT        = 2,    /* Device did not respond in time. The next command waits
+                                      until the device has stopped this one. */
     UCI_ERR_LATCH          = 3,    /* Open bus read ($FF), device may be missing */
     UCI_ERR_HARDWARE       = 4,    /* Device reported a hardware error */
     UCI_ERR_PARAM          = 5,    /* Bad argument passed by caller */
@@ -137,7 +138,7 @@ uint16_t uci_get_base(void);
 /* Aborts any ongoing command and clears errors. */
 void uci_reset(void);
 
-/* True if the last command failed. */
+/* True if the last command returned an error. */
 bool uci_has_error(void);
 
 /* Raw status text from the last command (as returned by firmware in ASCII). */
@@ -146,7 +147,7 @@ const char *uci_last_status(void);
 /* Numeric status code from the status text, e.g. 82. Returns 255 on parse error. */
 uint8_t uci_last_status_code(void);
 
-/* True if the status code from the last command is 00. */
+/* True if the last command returned no error. */
 bool uci_last_status_ok(void);
 
 /* DOS target types */

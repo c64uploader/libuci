@@ -31,15 +31,8 @@ static unsigned int local_strlen(const char *s) {
 #define NET_CMD_WRITE      0x11
 
 uci_err_t uci_net_identify(char *buf, uint16_t max_len) {
-    uint16_t reply_len;
-    uci_err_t res;
-    res = uci_start_cmd(UCI_TARGET_NETWORK, NET_CMD_IDENTIFY);
-    if (res != UCI_SUCCESS) return res;
-    res = uci_execute_cmd((uint8_t *)buf, max_len - 1, &reply_len);
-    if (res == UCI_SUCCESS) {
-        buf[reply_len] = '\0';
-    }
-    return res;
+    return uci_execute_text_cmd(UCI_TARGET_NETWORK, NET_CMD_IDENTIFY,
+                                buf, max_len);
 }
 
 uci_err_t uci_net_get_interface_count(uint8_t *count, char *names, uint16_t names_max) {
@@ -52,7 +45,7 @@ uci_err_t uci_net_get_interface_count(uint8_t *count, char *names, uint16_t name
     iovs[1].buf = (uint8_t *)names;  iovs[1].cap = names_max ? names_max - 1 : 0;
     res = uci_execute_cmd_v(iovs, 2, &total_read);
     if (res != UCI_SUCCESS) return res;
-    if (total_read < 1) return UCI_ERR_PARAM;
+    if (total_read < 1) return uci_fail(UCI_ERR_HARDWARE);
     if (names && names_max > 0) {
         uint16_t name_len = (total_read > 1) ? total_read - 1 : 0;
         if (name_len >= names_max) name_len = names_max - 1;
@@ -81,7 +74,9 @@ uci_err_t uci_net_get_ip(uint8_t interface_id, uint8_t ip[4], uint8_t netmask[4]
     iovs[1].buf = netmask;  iovs[1].cap = 4;
     iovs[2].buf = gateway;  iovs[2].cap = 4;
     res = uci_execute_cmd_v(iovs, 3, &total_read);
-    if (res == UCI_SUCCESS && total_read < 12) return UCI_ERR_PARAM;
+    if (res == UCI_SUCCESS && total_read < 12) {
+        return uci_fail(UCI_ERR_HARDWARE);
+    }
     return res;
 }
 
@@ -193,7 +188,7 @@ uci_err_t uci_net_read_socket(uint8_t socket_id, uint8_t *buf, uint16_t max_len,
             if (code == 2 && parse_status_errno(uci_last_status()) == LWIP_EWOULDBLOCK) {
                 if (!uci_timer_expired(&timer)) continue;
                 if (bytes_read) *bytes_read = 0;
-                return UCI_ERR_TIMEOUT;
+                return uci_fail(UCI_ERR_TIMEOUT);
             }
             /*
              * Status 1 = "CONNECTION CLOSED BY HOST" (TCP EOF). The firmware

@@ -30,15 +30,8 @@
 #define CTRL_CMD_GET_RAMDISKINFO 0x40
 
 uci_err_t uci_ctrl_identify(char *buf, uint16_t max_len) {
-    uint16_t reply_len;
-    uci_err_t res;
-    res = uci_start_cmd(UCI_TARGET_CONTROL, CTRL_CMD_IDENTIFY);
-    if (res != UCI_SUCCESS) return res;
-    res = uci_execute_cmd((uint8_t *)buf, max_len - 1, &reply_len);
-    if (res == UCI_SUCCESS) {
-        buf[reply_len] = '\0';
-    }
-    return res;
+    return uci_execute_text_cmd(UCI_TARGET_CONTROL, CTRL_CMD_IDENTIFY,
+                                buf, max_len);
 }
 
 uci_err_t uci_ctrl_reboot(void) {
@@ -86,7 +79,7 @@ static uci_err_t uci_ctrl_disk_power(uint8_t cmd, bool *powered_on) {
 
     res = uci_execute_cmd(reply, sizeof(reply), &reply_len);
     if (res != UCI_SUCCESS) return res;
-    if (reply_len < 2) return UCI_ERR_PARAM;
+    if (reply_len < 2) return uci_fail(UCI_ERR_HARDWARE);
     if (powered_on) {
         /* cc65 character literals are PETSCII, but the reply is ASCII. */
         *powered_on = (reply[0] == 0x6F && reply[1] == 0x6E);
@@ -105,13 +98,12 @@ uci_err_t uci_ctrl_disk_b_power(bool *powered_on) {
 uci_err_t uci_ctrl_get_hwinfo(uci_hwinfo_dev_t device, char *buf, uint16_t max_len) {
     uint16_t reply_len;
     uci_err_t res;
+    if (max_len == 0) return UCI_ERR_PARAM;
     res = uci_start_cmd(UCI_TARGET_CONTROL, CTRL_CMD_GET_HWINFO);
     if (res != UCI_SUCCESS) return res;
     uci_write_cmd_byte((uint8_t)device);
     res = uci_execute_cmd((uint8_t *)buf, max_len - 1, &reply_len);
-    if (res == UCI_SUCCESS) {
-        buf[reply_len] = '\0';
-    }
+    if (res == UCI_SUCCESS) buf[reply_len] = '\0';
     return res;
 }
 
@@ -154,7 +146,7 @@ uci_err_t uci_ctrl_get_drvinfo(uci_drive_t effective_id,
     uci_write_cmd_byte((uint8_t)effective_id);
     res = uci_execute_cmd(raw, sizeof(raw), &reply_len);
     if (res != UCI_SUCCESS) return res;
-    if (reply_len < 1) return UCI_ERR_PARAM;
+    if (reply_len < 1) return uci_fail(UCI_ERR_HARDWARE);
 
     count = raw[0];
     if (out_count) *out_count = count;
@@ -194,7 +186,7 @@ uci_err_t uci_ctrl_get_ramdiskinfo(uci_ramdisk_entry_t entries[4]) {
     if (res != UCI_SUCCESS) return res;
     res = uci_execute_cmd(raw, sizeof(raw), &reply_len);
     if (res != UCI_SUCCESS) return res;
-    if (reply_len < 8) return UCI_ERR_PARAM;
+    if (reply_len < 8) return uci_fail(UCI_ERR_HARDWARE);
 
     for (i = 0; i < 4; i++) {
         entries[i].type = raw[i * 2];
