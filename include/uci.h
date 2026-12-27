@@ -23,7 +23,8 @@ typedef enum {
     UCI_ERR_HARDWARE       = 4,    /* Device reported a hardware error */
     UCI_ERR_PARAM          = 5,    /* Bad argument passed by caller */
     UCI_ERR_STATUS         = 6,    /* Command finished but returned a non-zero status code */
-    UCI_ERR_END_OF_LISTING = 7     /* Directory iteration complete (no more entries) */
+    UCI_ERR_END_OF_LISTING = 7,    /* Directory iteration complete (no more entries) */
+    UCI_ERR_NO_LISTING     = 8     /* No open directory listing; another command may have ended it */
 } uci_err_t;
 
 /* File open mode flags (for uci_dos_open) */
@@ -246,13 +247,18 @@ uci_err_t uci_dos_change_dir(const char *path);
  */
 uci_err_t uci_dos_get_path(char *buf, uint16_t max_len);
 
-/* Start listing a directory.  Call uci_dos_read_dir next to get entries. */
+/* Start listing the current directory.  Call uci_dos_read_dir next to get entries.
+ *
+ * Any other command between two uci_dos_read_dir calls ends the listing.  To
+ * work on the entries, read them all first, or open the listing again.
+ */
 uci_err_t uci_dos_open_dir(void);
 
 /* Read the next entry from the directory listing.
  *
  * Returns UCI_SUCCESS when an entry is available, UCI_ERR_END_OF_LISTING
- * when there are no more entries, or an error code on failure.
+ * when there are no more entries, UCI_ERR_NO_LISTING when no listing is open
+ * or another command has ended it, or another error code on failure.
  *
  * attrib       - Receives the FAT attribute byte (AM_DIR, AM_RDO, etc.).
  * filename_buf - Receives ASCII from firmware.

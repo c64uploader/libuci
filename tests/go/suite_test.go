@@ -85,6 +85,9 @@ func TestDOS(t *testing.T) {
 	t.Run("ChangeDir", func(t *testing.T) { runC64Test(t, "test_dos_change_dir.prg", nil) })
 	t.Run("GetPath", func(t *testing.T) { runC64Test(t, "test_dos_get_path.prg", nil) })
 	t.Run("ListDir", func(t *testing.T) { runC64Test(t, "test_dos_list_dir.prg", nil) })
+	t.Run("DirState", func(t *testing.T) {
+		runC64Test(t, "test_dos_dir_state.prg", setupDOSDirState)
+	})
 	t.Run("CreateDir", func(t *testing.T) { runC64Test(t, "test_dos_create_dir.prg", nil) })
 	t.Run("GetTime", func(t *testing.T) { runC64Test(t, "test_dos_get_time.prg", nil) })
 	t.Run("SetTime", func(t *testing.T) { runC64Test(t, "test_dos_set_time.prg", setupSetTime) })
@@ -250,6 +253,25 @@ func setupSoftIEC(t *testing.T, names []string) ([]byte, func()) {
 			}
 		}
 	}
+}
+
+func setupDOSDirState(t *testing.T) ([]byte, func()) {
+	paths := []string{
+		"/temp/ucitestdir/ucitesta.dat",
+		"/temp/ucitestdir/ucitestb.dat",
+	}
+	cleanup := func() {
+		for _, file := range paths {
+			if err := deleteDeviceFile(file); err != nil {
+				t.Errorf("clean up %s: %v", file, err)
+			}
+		}
+		if err := deleteDeviceDir("/temp/ucitestdir"); err != nil {
+			t.Errorf("clean up directory: %v", err)
+		}
+	}
+	cleanup()
+	return nil, cleanup
 }
 
 func setupDisk(t *testing.T) ([]byte, func()) {

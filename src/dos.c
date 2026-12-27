@@ -37,9 +37,9 @@
 #define DOS_CMD_GET_TIME       0x26
 #define DOS_CMD_SET_TIME       0x27
 
-/* Directory stream state - only used inside this file */
-typedef enum { DIR_IDLE, DIR_STREAMING, DIR_DONE_PENDING } dir_state_t;
-static dir_state_t dir_state;
+/* What the next uci_dos_read_dir does when no listing is running.  While one is,
+ * uci_dir_stream_active is set, and any other command clears it. */
+static enum { DIR_NONE, DIR_READY, DIR_DONE } dir_state;
 
 uci_err_t uci_dos_identify(char *buf, uint16_t max_len) {
     return uci_execute_text_cmd(UCI_TARGET_DOS, DOS_CMD_IDENTIFY,
@@ -131,11 +131,19 @@ uci_err_t uci_dos_get_path(char *buf, uint16_t max_len) {
 
 uci_err_t uci_dos_open_dir(void) {
     uci_err_t res;
-    dir_state = DIR_IDLE;
-    uci_dir_stream_active = false;
+    dir_state = DIR_NONE;
     res = uci_start_cmd(UCI_TARGET_DOS, DOS_CMD_OPEN_DIR);
     if (res != UCI_SUCCESS) return res;
-    return uci_execute_cmd(NULL, 0, NULL);
+    res = uci_execute_cmd(NULL, 0, NULL);
+    if (res == UCI_SUCCESS) {
+        dir_state = DIR_READY;
+    } else if (res == UCI_ERR_STATUS && uci_last_status_code() == 1) {
+        /* "01,DIRECTORY EMPTY" */
+        uci_error_flag = false;
+        dir_state = DIR_DONE;
+        res = UCI_SUCCESS;
+    }
+    return res;
 }
 
 uci_err_t uci_dos_read_dir(uint8_t *attrib, char *filename_buf, uint16_t max_len) {
@@ -144,41 +152,31 @@ uci_err_t uci_dos_read_dir(uint8_t *attrib, char *filename_buf, uint16_t max_len
     uint16_t bytes_read = 0;
     uci_err_t res;
     uint8_t ch;
-    uint8_t cur_state;
 
-    if (uci_base == 0) return uci_fail(UCI_ERR_NO_INTERFACE);
     if (filename_buf && max_len == 0) return UCI_ERR_PARAM;
+    if (dir_state == DIR_DONE) return UCI_ERR_END_OF_LISTING;
 
-    if (dir_state == DIR_DONE_PENDING) {
-        dir_state = DIR_IDLE;
-        uci_dir_stream_active = false;
-        return UCI_ERR_END_OF_LISTING;
-    }
-
-    if (dir_state == DIR_IDLE) {
+    if (dir_state == DIR_READY) {
+        dir_state = DIR_NONE;
         res = uci_start_cmd(UCI_TARGET_DOS, DOS_CMD_READ_DIR);
         if (res != UCI_SUCCESS) return res;
-
         *(volatile uint8_t *)(uci_base + 0) = CTL_PUSH_CMD;
-        dir_state = DIR_STREAMING;
-        uci_dir_stream_active = true;
-    } else {
+    } else if (uci_dir_stream_active) {
         *(volatile uint8_t *)(uci_base + 0) = CTL_DATA_ACC;
+    } else {
+        return uci_fail(UCI_ERR_NO_LISTING);
     }
+
+    /* Set again below when the device has more entries. */
+    uci_dir_stream_active = false;
 
     uci_timer_start(&timer, UCI_CMD_TIMEOUT_SECS);
     do {
         status = *(volatile uint8_t *)(uci_base + 0);
-        if (status == 0xFF) {
-            dir_state = DIR_IDLE;
-            uci_dir_stream_active = false;
-            return uci_fail(UCI_ERR_LATCH);
-        }
+        if (status == 0xFF) return uci_fail(UCI_ERR_LATCH);
         if ((status & STAT_STATE_BITS) == STAT_STATE_BUSY) {
             if (uci_timer_expired(&timer)) {
                 *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
-                dir_state = DIR_IDLE;
-                uci_dir_stream_active = false;
                 return uci_fail(UCI_ERR_TIMEOUT);
             }
             {
@@ -188,38 +186,27 @@ uci_err_t uci_dos_read_dir(uint8_t *attrib, char *filename_buf, uint16_t max_len
         }
     } while ((status & STAT_STATE_BITS) == STAT_STATE_BUSY);
 
-    cur_state = status & STAT_STATE_BITS;
+    if (!(status & STAT_DATA_AV)) return uci_fail(UCI_ERR_HARDWARE);
 
-    if (cur_state == STAT_STATE_MORE || cur_state == STAT_STATE_LAST) {
-        if (status & STAT_DATA_AV) {
-            if (attrib) {
-                *attrib = *(volatile uint8_t *)(uci_base + 2);
-            } else {
-                (void)*(volatile uint8_t *)(uci_base + 2);
-            }
-
-            while (*(volatile uint8_t *)(uci_base + 0) & STAT_DATA_AV) {
-                ch = *(volatile uint8_t *)(uci_base + 2);
-                if (filename_buf && (bytes_read < max_len - 1)) {
-                    filename_buf[bytes_read++] = (char)ch;
-                }
-            }
-            if (filename_buf) {
-                filename_buf[bytes_read] = '\0';
-            }
+    ch = *(volatile uint8_t *)(uci_base + 2);
+    if (attrib) *attrib = ch;
+    while (*(volatile uint8_t *)(uci_base + 0) & STAT_DATA_AV) {
+        ch = *(volatile uint8_t *)(uci_base + 2);
+        if (filename_buf && (bytes_read < max_len - 1)) {
+            filename_buf[bytes_read++] = (char)ch;
         }
-
-        if (cur_state == STAT_STATE_LAST) {
-            *(volatile uint8_t *)(uci_base + 0) = CTL_DATA_ACC;
-            dir_state = DIR_DONE_PENDING;
-        }
-
-        return UCI_SUCCESS;
+    }
+    if (filename_buf) {
+        filename_buf[bytes_read] = '\0';
     }
 
-    dir_state = DIR_IDLE;
-    uci_dir_stream_active = false;
-    return uci_fail(UCI_ERR_HARDWARE);
+    if ((status & STAT_STATE_BITS) == STAT_STATE_LAST) {
+        *(volatile uint8_t *)(uci_base + 0) = CTL_DATA_ACC;
+        dir_state = DIR_DONE;
+    } else {
+        uci_dir_stream_active = true;
+    }
+    return UCI_SUCCESS;
 }
 
 uci_err_t uci_dos_create_dir(const char *dirname) {
