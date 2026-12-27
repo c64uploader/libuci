@@ -19,200 +19,136 @@
 #define __noinline
 #endif
 
+/* Characters other than letters that cc65 compiles to a byte different from
+ * ASCII: _ \ { } ~ | ` \n \r */
+static const unsigned char ascii_bytes[] = {
+    0x5F, 0x5C, 0x7B, 0x7D, 0x7E, 0x7C, 0x60, 0x0A, 0x0D
+};
+static const unsigned char petscii_bytes[] = {
+    0xA4, 0xBF, 0xB3, 0xAB, 0xB1, 0xDD, 0xAD, 0x0D, 0x0A
+};
+
+static unsigned char translate(unsigned char c, const unsigned char *from,
+                               const unsigned char *to) {
+    uint8_t i;
+    for (i = 0; i < sizeof(ascii_bytes); i++) {
+        if (c == from[i]) return to[i];
+    }
+    return c;
+}
+
+static unsigned char ascii_to_petscii(unsigned char c) {
+    if (c >= 0x41 && c <= 0x5A) return (unsigned char)(c + 0x80);
+    if (c >= 0x61 && c <= 0x7A) return (unsigned char)(c - 0x20);
+    return translate(c, ascii_bytes, petscii_bytes);
+}
+
+static unsigned char petscii_to_screen(unsigned char c) {
+    if (c >= 0x40 && c <= 0x5F) return (unsigned char)(c - 0x40);
+    if (c >= 0x60 && c <= 0x7F) return (unsigned char)(c - 0x20);
+    if (c >= 0xA0 && c <= 0xBF) return (unsigned char)(c - 0x40);
+    if (c >= 0xC0 && c <= 0xFE) return (unsigned char)(c - 0x80);
+    return c;
+}
+
 /* Single-character conversions */
 
 char uci_c_a(char c) {
-    unsigned char uc = (unsigned char)c;
 #if defined(__CC65__)
-    /* cc65: native is PETSCII - reverse the inversion. */
+    unsigned char uc = (unsigned char)c;
     if (uc >= UCI_UC_MIN && uc <= UCI_UC_MAX) return (char)(uc - 0x80);
     if (uc >= UCI_LC_MIN && uc <= UCI_LC_MAX) return (char)(uc + 0x20);
-#endif
-    /* oscar64: native is ASCII - no conversion needed. */
-    (void)uc;
+    return (char)translate(uc, petscii_bytes, ascii_bytes);
+#else
     return c;
+#endif
 }
 
 char uci_c_p(char c) {
-    unsigned char uc = (unsigned char)c;
 #if defined(__CC65__)
-    /* cc65: strings are PETSCII, so ASCII must be explicitly marked.
-     * Convert ASCII letters to PETSCII alt range (0xC1-0xDA) for
-     * display via printf/BSOUT in the Lowercase/Uppercase charset. */
-    if (uc >= 0x41 && uc <= 0x5A) return (char)(uc + 0x80);
-    if (uc >= 0x61 && uc <= 0x7A) return (char)(uc - 0x20);
-#endif
-    /* oscar64: strings are ASCII, no conversion needed for network ASCII. */
+    return (char)ascii_to_petscii((unsigned char)c);
+#else
+    /* oscar64 prints ASCII strings as they are. */
     return c;
+#endif
 }
 
 char uci_c_s(char c) {
-    unsigned char uc = (unsigned char)c;
-    /* Native -> screen code in the Lowercase/Uppercase character set. */
 #if defined(__CC65__)
-    if (uc >= 0xC1 && uc <= 0xDA) return (char)(uc - 0xA0);  /* PETSCII uppercase */
-    if (uc >= 0x41 && uc <= 0x5A) return (char)(uc - 0x40);  /* PETSCII lowercase */
+    return (char)petscii_to_screen((unsigned char)c);
 #else
-    if (uc >= 0x41 && uc <= 0x5A) return (char)(uc - 0x20);  /* ASCII uppercase */
-    if (uc >= 0x61 && uc <= 0x7A) return (char)(uc - 0x60);  /* ASCII lowercase */
+    return (char)petscii_to_screen(ascii_to_petscii((unsigned char)c));
 #endif
-    return c;
 }
 
 char uci_c_su(char c) {
     unsigned char uc = (unsigned char)c;
-    /* Native -> screen code in the Uppercase/Graphics character set.
-     * In this charset, only uppercase A-Z are available as letters
-     * (screen codes 0x01-0x1A).  Both uppercase and lowercase source
-     * letters map to uppercase display glyphs. */
-#if defined(__CC65__)
-    if (uc >= 0xC1 && uc <= 0xDA) return (char)(uc - 0xC0);  /* PETSCII uppercase */
-    if (uc >= 0x41 && uc <= 0x5A) return (char)(uc - 0x40);  /* PETSCII lowercase -> uppercase screen */
-#else
-    if (uc >= 0x41 && uc <= 0x5A) return (char)(uc - 0x40);  /* ASCII uppercase */
-    if (uc >= 0x61 && uc <= 0x7A) return (char)(uc - 0x60);  /* ASCII lowercase -> uppercase screen */
+#if !defined(__CC65__)
+    uc = ascii_to_petscii(uc);
 #endif
-    return c;
+    if (uc >= 0xC1 && uc <= 0xDA) return (char)(uc - 0xC0);
+    return (char)petscii_to_screen(uc);
 }
 
 char uci_c_au(char c) {
-    unsigned char uc = (unsigned char)c;
-#if defined(__CC65__)
-    /* cc65: PETSCII uppercase (0xC1-0xDA) -> ASCII uppercase (0x41-0x5A).
-     * PETSCII lowercase (0x41-0x5A) is already in ASCII uppercase range. */
-    if (uc >= UCI_UC_MIN && uc <= UCI_UC_MAX) return (char)(uc - 0x80);
-#else
-    /* oscar64: ASCII lowercase (0x61-0x7A) -> ASCII uppercase (0x41-0x5A).
-     * ASCII uppercase is already correct. */
-    if (uc >= UCI_LC_MIN && uc <= UCI_LC_MAX) uc -= 0x20;
-#endif
+    unsigned char uc = (unsigned char)uci_c_a(c);
+    if (uc >= 0x61 && uc <= 0x7A) uc -= 0x20;
     return (char)uc;
 }
 
 char uci_c_d(char c) {
     unsigned char uc = (unsigned char)c;
 #if defined(__CC65__)
-    /* cc65: device data is standard PETSCII - convert to alt PETSCII
-     * for printf display in the Lowercase/Uppercase charset. */
-    if (uc >= 0x61 && uc <= 0x7A) return (char)(uc + 0x60);  /* standard upper -> alt upper */
-    else if (uc >= 0x41 && uc <= 0x5A) return (char)(uc + 0x80);  /* standard lower -> alt upper */
-    else if (uc >= 0xC1 && uc <= 0xDA) return (char)(uc);         /* alt upper - unchanged */
+    if (uc >= 0x41 && uc <= 0x5A) return (char)(uc + 0x80);
+    if (uc >= 0x61 && uc <= 0x7A) return (char)(uc + 0x60);
+    return (char)translate(uc, ascii_bytes, petscii_bytes);
 #else
-    /* oscar64: device data is standard PETSCII - convert to ASCII,
-     * which displays as readable letters via BSOUT in the
-     * hardware-default Uppercase/Graphics charset. */
-    if (uc >= 0x61 && uc <= 0x7A) return (char)(uc - 0x20);  /* standard upper -> ASCII upper */
-    if (uc >= 0x41 && uc <= 0x5A) return (char)(uc);         /* standard lower -> ASCII upper (same byte!) */
-    if (uc >= 0xC1 && uc <= 0xDA) return (char)(uc - 0x80);  /* alt upper -> ASCII upper */
-#endif
+    if (uc >= 0x61 && uc <= 0x7A) return (char)(uc - 0x20);
+    if (uc >= 0xC1 && uc <= 0xDA) return (char)(uc - 0x80);
     return c;
+#endif
 }
 
 /* Buffer conversions: NUL-terminated src */
 
 __noinline char *uci_s_a(char *dst, const char *src) {
     char *out = dst;
-    while (*src) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        if (c >= 0xC1 && c <= 0xDA)       c -= 0x80;
-        else if (c >= 0x41 && c <= 0x5A)  c += 0x20;
-#endif
-        *dst++ = (char)c;
-    }
+    while (*src) *dst++ = uci_c_a(*src++);
     *dst = '\0';
     return out;
 }
 
 __noinline char *uci_s_au(char *dst, const char *src) {
     char *out = dst;
-    while (*src) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        /* cc65: PETSCII uppercase (0xC1-0xDA) -> ASCII uppercase (0x41-0x5A).
-         * PETSCII lowercase (0x41-0x5A) is already in ASCII uppercase range. */
-        if (c >= UCI_UC_MIN && c <= UCI_UC_MAX) c -= 0x80;
-#else
-        /* oscar64: ASCII lowercase (0x61-0x7A) -> ASCII uppercase (0x41-0x5A).
-         * ASCII uppercase is already correct. */
-        if (c >= UCI_LC_MIN && c <= UCI_LC_MAX) c -= 0x20;
-#endif
-        *dst++ = (char)c;
-    }
+    while (*src) *dst++ = uci_c_au(*src++);
     *dst = '\0';
     return out;
 }
 
 __noinline char *uci_s_p(char *dst, const char *src) {
     char *out = dst;
-    while (*src) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        if (c >= 0x41 && c <= 0x5A)       c += 0x80;
-        else if (c >= 0x61 && c <= 0x7A)  c -= 0x20;
-#else
-        /* oscar64: native is ASCII - straight copy */
-#endif
-        *dst++ = (char)c;
-    }
+    while (*src) *dst++ = uci_c_p(*src++);
     *dst = '\0';
     return out;
 }
 
 __noinline char *uci_s_s(char *dst, const char *src) {
     char *out = dst;
-    while (*src) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        if (c >= 0xC1 && c <= 0xDA)       c -= 0xA0;
-        else if (c >= 0x41 && c <= 0x5A)  c -= 0x40;
-#else
-        if (c >= 0x41 && c <= 0x5A)       c -= 0x20;
-        else if (c >= 0x61 && c <= 0x7A)  c -= 0x60;
-#endif
-        *dst++ = (char)c;
-    }
+    while (*src) *dst++ = uci_c_s(*src++);
     *dst = '\0';
     return out;
 }
 
 __noinline char *uci_s_su(char *dst, const char *src) {
     char *out = dst;
-    while (*src) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        if (c >= 0xC1 && c <= 0xDA)       c -= 0xC0;
-        else if (c >= 0x41 && c <= 0x5A)  c -= 0x40;
-#else
-        if (c >= 0x41 && c <= 0x5A)       c -= 0x40;
-        else if (c >= 0x61 && c <= 0x7A)  c -= 0x60;
-#endif
-        *dst++ = (char)c;
-    }
+    while (*src) *dst++ = uci_c_su(*src++);
     *dst = '\0';
     return out;
 }
 
 __noinline char *uci_s_d(char *dst, const char *src) {
     char *out = dst;
-    while (*src) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        /* cc65: device data is standard PETSCII - convert to alt PETSCII
-         * for printf display in the Lowercase/Uppercase charset. */
-        if (c >= 0x61 && c <= 0x7A)       c += 0x60;  /* standard upper -> alt upper */
-        else if (c >= 0x41 && c <= 0x5A)  c += 0x80;  /* standard lower -> alt upper */
-        else if (c >= 0xC1 && c <= 0xDA)  ;           /* alt upper - unchanged */
-#else
-        /* oscar64: device data is standard PETSCII - convert to ASCII,
-         * which displays as readable letters via BSOUT in the
-         * hardware-default Uppercase/Graphics charset. */
-        if (c >= 0x61 && c <= 0x7A)       c -= 0x20;  /* standard upper -> ASCII upper */
-        else if (c >= 0xC1 && c <= 0xDA)  c -= 0x80;  /* alt upper -> ASCII upper */
-        /* 0x41-0x5A: standard lower -> ASCII upper (same byte - unchanged) */
-#endif
-        *dst++ = (char)c;
-    }
+    while (*src) *dst++ = uci_c_d(*src++);
     *dst = '\0';
     return out;
 }
@@ -221,97 +157,36 @@ __noinline char *uci_s_d(char *dst, const char *src) {
 
 __noinline char *uci_m_a(char *dst, const char *src, uint16_t n) {
     char *out = dst;
-    uint16_t i;
-    for (i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        if (c >= 0xC1 && c <= 0xDA)       c -= 0x80;
-        else if (c >= 0x41 && c <= 0x5A)  c += 0x20;
-#endif
-        *dst++ = (char)c;
-    }
+    while (n--) *dst++ = uci_c_a(*src++);
     return out;
 }
 
 __noinline char *uci_m_au(char *dst, const char *src, uint16_t n) {
     char *out = dst;
-    uint16_t i;
-    for (i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        if (c >= UCI_UC_MIN && c <= UCI_UC_MAX) c -= 0x80;
-#else
-        if (c >= UCI_LC_MIN && c <= UCI_LC_MAX) c -= 0x20;
-#endif
-        *dst++ = (char)c;
-    }
+    while (n--) *dst++ = uci_c_au(*src++);
     return out;
 }
 
 __noinline char *uci_m_p(char *dst, const char *src, uint16_t n) {
     char *out = dst;
-    uint16_t i;
-    for (i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        if (c >= 0x41 && c <= 0x5A)       c += 0x80;
-        else if (c >= 0x61 && c <= 0x7A)  c -= 0x20;
-#else
-        if (c >= 0x61 && c <= 0x7A)       c -= 0x20;
-#endif
-        *dst++ = (char)c;
-    }
+    while (n--) *dst++ = uci_c_p(*src++);
     return out;
 }
 
 __noinline char *uci_m_s(char *dst, const char *src, uint16_t n) {
     char *out = dst;
-    uint16_t i;
-    for (i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        if (c >= 0xC1 && c <= 0xDA)       c -= 0xA0;
-        else if (c >= 0x41 && c <= 0x5A)  c -= 0x40;
-#else
-        if (c >= 0x41 && c <= 0x5A)       c -= 0x20;
-        else if (c >= 0x61 && c <= 0x7A)  c -= 0x60;
-#endif
-        *dst++ = (char)c;
-    }
+    while (n--) *dst++ = uci_c_s(*src++);
     return out;
 }
 
 __noinline char *uci_m_su(char *dst, const char *src, uint16_t n) {
     char *out = dst;
-    uint16_t i;
-    for (i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        if (c >= 0xC1 && c <= 0xDA)       c -= 0xC0;
-        else if (c >= 0x41 && c <= 0x5A)  c -= 0x40;
-#else
-        if (c >= 0x41 && c <= 0x5A)       c -= 0x40;
-        else if (c >= 0x61 && c <= 0x7A)  c -= 0x60;
-#endif
-        *dst++ = (char)c;
-    }
+    while (n--) *dst++ = uci_c_su(*src++);
     return out;
 }
 
 __noinline char *uci_m_d(char *dst, const char *src, uint16_t n) {
     char *out = dst;
-    uint16_t i;
-    for (i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)*src++;
-#if defined(__CC65__)
-        if (c >= 0x61 && c <= 0x7A)       c += 0x60;
-        else if (c >= 0x41 && c <= 0x5A)  c += 0x80;
-        else if (c >= 0xC1 && c <= 0xDA)  ;
-#else
-        if (c >= 0x61 && c <= 0x7A)       c -= 0x20;
-        else if (c >= 0xC1 && c <= 0xDA)  c -= 0x80;
-#endif
-        *dst++ = (char)c;
-    }
+    while (n--) *dst++ = uci_c_d(*src++);
     return out;
 }

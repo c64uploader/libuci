@@ -65,6 +65,10 @@ func TestCore(t *testing.T) {
 	t.Run("Status", func(t *testing.T) { runC64Test(t, "test_core_status.prg", nil) })
 }
 
+func TestCodec(t *testing.T) {
+	t.Run("Mappings", func(t *testing.T) { runC64Test(t, "test_codec.prg", nil) })
+}
+
 // DOS
 
 func TestDOS(t *testing.T) {

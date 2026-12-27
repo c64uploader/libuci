@@ -6,15 +6,15 @@ C source code uses ASCII. The Commodore 64 uses PETSCII. These encodings differ:
 
 | Source | ASCII | cc65 output | Screen Code |
 |--------|-------|-------------|-------------|
-| `'A'`  | 65    | 193 (0xC1)  | 33          |
+| `'A'`  | 65    | 193 (0xC1)  | 65          |
 | `'a'`  | 97    | 65 (0x41)   | 1           |
-| `'G'`  | 71    | 199 (0xC7)  | 39          |
+| `'G'`  | 71    | 199 (0xC7)  | 71          |
 | `'g'`  | 103   | 71 (0x47)   | 7           |
 | `'0'`  | 48    | 48 (0x30)   | 48          |
 
 cc65 inverts case: uppercase source -> PETSCII 0xC1..0xDA range, lowercase source -> PETSCII 0x41..0x5A range. This inversion exists because BSOUT in the Lowercase/Uppercase charset maps PETSCII 0x41..0x5A to lowercase display and 0xC1..0xDA to uppercase display.
 
-**Neither range matches network ASCII.** `'G'` becomes 0xC7, `'g'` becomes 0x47 - both wrong for HTTP where 'G' should be 0x47. Digits and punctuation are unchanged (`'0'` stays `0x30`).
+**Neither range matches network ASCII.** `'G'` becomes 0xC7, `'g'` becomes 0x47 - both wrong for HTTP where 'G' should be 0x47. Digits and some punctuation are unchanged, but `_`, `\`, `{`, `}`, `~`, `|`, and backtick differ too.
 
 If you write `"Hello"` in C, the bytes in memory depend on the compiler. This breaks portability, especially for **network protocol strings** (HTTP, etc.) that expect exact ASCII values.
 
@@ -83,7 +83,7 @@ libuci provides functions to convert between compiler-native encoding and the en
 
 | Input | `uci_c_a` | `uci_c_p` | `uci_c_s` | `uci_c_su` | `uci_c_d` |
 |-------|-----------|-----------|-----------|------------|----------|
-| `'A'` (cc65: 0xC1) | 0x41 | - | 0x21 | 0x01 | - |
+| `'A'` (cc65: 0xC1) | 0x41 | - | 0x41 | 0x01 | - |
 | `'a'` (cc65: 0x41) | 0x61 | - | 0x01 | 0x01 | - |
 | 0x41 (ASCII 'A') | - | 0xC1 | - | - | - |
 | 0x61 (ASCII 'a') | - | 0x41 | - | - | - |
@@ -140,7 +140,7 @@ if (buf[i] == '<' && buf[i+1] == uci_c_a('i')) { ... }
 
 1. Pass readable strings with letter literals; call `uci_s_a()` before sending.
 2. Use `uci_c_a()` for single-character comparisons.
-3. Punctuation and digits (`'/'`, `'.'`, `' '`, `'1'`, `'0'`) are the same in both ASCII and PETSCII - they work without conversion.
+3. Digits and some punctuation (`'/'`, `'.'`, `' '`) are unchanged. Use the codec for all protocol strings because `_`, `\`, `{`, `}`, `~`, `|`, backtick, newline and carriage return differ under cc65.
 4. For non-NUL-terminated data (e.g. partial network reads), use `uci_m_a()`.
 
 ## Network to Screen - Displaying Received Data
@@ -243,7 +243,7 @@ The Commodore 64's Character ROM contains two character sets. The screen code fo
 | **cc65** | Lowercase/Uppercase Set (switched via `crt0.s`) |
 | **oscar64** | Uppercase/Graphics Set (hardware default) |
 
-**Note:** cc65's `crt0.s` switches to the Lowercase/Uppercase set at startup (via `lda #14 / jsr BSOUT`). Under cc65, `uci_c_s()` is the correct function for direct screen writes. Under oscar64, use `uci_c_su()`. Both produce screen codes 0x01-0x1A for letters, but they render differently:
+**Note:** cc65's `crt0.s` switches to the Lowercase/Uppercase set at startup (via `lda #14 / jsr BSOUT`). Under cc65, `uci_c_s()` is the correct function for direct screen writes. Under oscar64, use `uci_c_su()`. The two sets render the screen codes 0x01-0x1A differently:
 
 - Lowercase/Uppercase (cc65): displays as lowercase
 - Uppercase/Graphics (oscar64): displays as uppercase
@@ -257,7 +257,7 @@ The Commodore 64's Character ROM contains two character sets. The screen code fo
 
 ### Lowercase/Uppercase set (`uci_c_s` / `uci_s_s`)
 
-- `'A'` -> screen 0x21 (uppercase A on screen)
+- `'A'` -> screen 0x41 (uppercase A on screen)
 - `'a'` -> screen 0x01 (lowercase a on screen)
 
 ### Uppercase/Graphics set (`uci_c_su` / `uci_s_su`)
@@ -278,7 +278,7 @@ unsigned char *screen = (unsigned char *)0x0400;
 **Under cc65** (Lowercase/Uppercase charset):
 
 ```c
-screen[0] = uci_c_s('A');  // -> 33 (uppercase A)
+screen[0] = uci_c_s('A');  // -> 65 (uppercase A)
 screen[1] = uci_c_s('h');  // -> 8  (lowercase h)
 uci_s_s((char *)screen, "Hello");
 ```
@@ -291,7 +291,7 @@ screen[1] = uci_c_su('h');  // -> 8 (uppercase A - lowercase not available)
 uci_s_su((char *)screen, "Hello");
 ```
 
-**Note:** Under cc65, `crt0.s` switches to Lowercase/Uppercase at startup, so `uci_c_s()` is correct. Under oscar64, use `uci_c_su()` for the default Uppercase/Graphics charset. Both functions produce the same screen codes (0x01-0x1A for letters) - only the display case differs.
+**Note:** Under cc65, `crt0.s` switches to Lowercase/Uppercase at startup, so `uci_c_s()` is correct. Under oscar64, use `uci_c_su()` for the default Uppercase/Graphics charset. In that charset, both letter cases use screen codes 0x01-0x1A.
 
 In oscar64, you can also use the `s"..."` prefix for screen codes in either charset:
 
@@ -447,14 +447,14 @@ printf("PASS\n");  // displays as garbage
 screen[0] = 193;
 
 // Right: use uci_c_s or uci_c_su depending on your active charset
-screen[0] = uci_c_s('A');   // cc65: screen code 33 (uppercase A)
+screen[0] = uci_c_s('A');   // cc65: screen code 65 (uppercase A)
 screen[0] = uci_c_su('A');  // oscar64: screen code 1 (uppercase A)
 ```
 
 **5. Using the wrong screen-code helper**
 ```c
 // uci_c_s assumes Lowercase/Uppercase set. On oscar64 (hardware default
-// Uppercase/Graphics set), screen code 33 is NOT the letter 'A'.
+// Uppercase/Graphics set), screen code 65 is NOT the letter 'A'.
 screen[0] = uci_c_s('A');  // wrong under oscar64
 
 // Use uci_c_su for the hardware-default charset:

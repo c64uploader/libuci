@@ -13,6 +13,10 @@
 #include "uci_codec.h"
 #include "http_client.h"
 
+/* The reply is ASCII, but cc65 compiles "\r\n" to PETSCII. */
+static const char crlf_crlf[] = { 0x0D, 0x0A, 0x0D, 0x0A, 0 };
+static const char lf_lf[] = { 0x0A, 0x0A, 0 };
+
 uci_err_t http_get(const char *host, uint16_t port, const char *path,
                  char *buf, uint16_t max_len, char **body, uint16_t *status_code) {
     uint8_t socket_id;
@@ -89,11 +93,11 @@ uci_err_t http_get(const char *host, uint16_t port, const char *path,
 
     /* Locate HTTP body start (after header separator \r\n\r\n or \n\n) */
     if (body) {
-        p = strstr(buf, "\r\n\r\n");
+        p = strstr(buf, crlf_crlf);
         if (p) {
             *body = p + 4;
         } else {
-            p = strstr(buf, "\n\n");
+            p = strstr(buf, lf_lf);
             *body = p ? (p + 2) : buf;
         }
     }
