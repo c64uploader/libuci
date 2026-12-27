@@ -23,7 +23,7 @@ int main(void) {
 
     /* Create a test file */
     printf("  CREATE TEST FILE...\n");
-    _res = uci_dos_open(UCI_FA_WRITE | UCI_FA_CREATE_ALWAYS, uci_s_au(fname, "UCITEST_STAT.DAT"));
+    _res = uci_dos_open(UCI_FA_WRITE | UCI_FA_CREATE_ALWAYS, uci_s_au(fname, "UCITESTSTAT.DAT"));
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_STATUS_OK();
 
@@ -37,9 +37,12 @@ int main(void) {
 
     /* Stat the file by name (no open required) */
     printf("  FILE STAT...\n");
-    _res = uci_dos_file_stat(uci_s_au(fname, "UCITEST_STAT.DAT"), &info);
+    memset(&info, 0xFF, sizeof(info));
+    _res = uci_dos_file_stat(uci_s_au(fname, "UCITESTSTAT.DAT"), &info);
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_STATUS_OK();
+    CHECK(memcmp(info.filename, fname, strlen(fname) + 1) == 0,
+          "NAME MISMATCH");
 
     /* Verify size is 15 */
     if (info.size != 15) {
@@ -58,7 +61,7 @@ int main(void) {
     printf("  STATUS: %s\n", uci_last_status());
 
     /* Cleanup */
-    uci_dos_delete(uci_s_au(fname, "UCITEST_STAT.DAT"));
+    uci_dos_delete(uci_s_au(fname, "UCITESTSTAT.DAT"));
 
     PASS();
 }

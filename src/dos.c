@@ -277,65 +277,50 @@ uci_err_t uci_dos_unmount_disk(uci_drive_t drive_id) {
     return uci_execute_cmd(NULL, 0, NULL);
 }
 
-uci_err_t uci_dos_file_info(uci_file_info_t *info) {
+static uci_err_t uci_dos_read_file_info(uci_file_info_t *info) {
     uci_iov_t iovs[4];
     uint16_t total;
-    uint8_t  ext_tmp[3];
     uci_err_t res;
     uint16_t name_len;
 
     iovs[0].buf = (uint8_t *)info;           iovs[0].cap = 8;  /* size + date + time */
-    iovs[1].buf = ext_tmp;                   iovs[1].cap = 3;  /* ext (3 bytes in firmware) */
+    iovs[1].buf = (uint8_t *)info->ext;      iovs[1].cap = 3;  /* ext (3 bytes in firmware) */
     iovs[2].buf = &info->attrib;             iovs[2].cap = 1;
-    iovs[3].buf = (uint8_t *)info->filename; iovs[3].cap = 31;
-
-    res = uci_start_cmd(UCI_TARGET_DOS, DOS_CMD_FILE_INFO);
-    if (res != UCI_SUCCESS) return res;
+    iovs[3].buf = (uint8_t *)info->filename;
+    iovs[3].cap = sizeof(info->filename) - 1;
 
     res = uci_execute_cmd_v(iovs, 4, &total);
     if (res != UCI_SUCCESS) return res;
+    if (total < 12) return UCI_ERR_PARAM;
 
-    info->ext[0] = ext_tmp[0];
-    info->ext[1] = ext_tmp[1];
-    info->ext[2] = ext_tmp[2];
     info->ext[3] = '\0';
 
-    name_len = total > 11 ? total - 11 : 0;
-    if (name_len > 31) name_len = 31;
+    name_len = total - 12;
+    if (name_len > sizeof(info->filename) - 1) {
+        name_len = sizeof(info->filename) - 1;
+    }
     info->filename[name_len] = '\0';
 
     return UCI_SUCCESS;
 }
 
-uci_err_t uci_dos_file_stat(const char *filename, uci_file_info_t *info) {
-    uci_iov_t iovs[4];
-    uint16_t total;
-    uint8_t  ext_tmp[3];
+uci_err_t uci_dos_file_info(uci_file_info_t *info) {
     uci_err_t res;
-    uint16_t name_len;
 
-    iovs[0].buf = (uint8_t *)info;           iovs[0].cap = 8;  /* size + date + time */
-    iovs[1].buf = ext_tmp;                   iovs[1].cap = 3;  /* ext (3 bytes in firmware) */
-    iovs[2].buf = &info->attrib;             iovs[2].cap = 1;
-    iovs[3].buf = (uint8_t *)info->filename; iovs[3].cap = 31;
+    res = uci_start_cmd(UCI_TARGET_DOS, DOS_CMD_FILE_INFO);
+    if (res != UCI_SUCCESS) return res;
+
+    return uci_dos_read_file_info(info);
+}
+
+uci_err_t uci_dos_file_stat(const char *filename, uci_file_info_t *info) {
+    uci_err_t res;
 
     res = uci_start_cmd(UCI_TARGET_DOS, DOS_CMD_FILE_STAT);
     if (res != UCI_SUCCESS) return res;
     uci_write_cstr(filename);
 
-    res = uci_execute_cmd_v(iovs, 4, &total);
-    if (res != UCI_SUCCESS) return res;
-
-    info->ext[0] = ext_tmp[0];
-    info->ext[1] = ext_tmp[1];
-    info->ext[2] = ext_tmp[2];
-    info->ext[3] = '\0';
-
-    name_len = total > 11 ? total - 11 : 0;
-    if (name_len > 31) name_len = 31;
-    info->filename[name_len] = '\0';
-
-    return UCI_SUCCESS;
+    return uci_dos_read_file_info(info);
 }
 
 uci_err_t uci_dos_swap_disk(uci_drive_t drive_id) {

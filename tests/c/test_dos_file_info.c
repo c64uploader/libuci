@@ -23,7 +23,7 @@ int main(void) {
 
     /* Create a test file */
     printf("  CREATE TEST FILE...\n");
-    _res = uci_dos_open(UCI_FA_WRITE | UCI_FA_CREATE_ALWAYS, uci_s_au(fname, "UCITEST_INFO.DAT"));
+    _res = uci_dos_open(UCI_FA_WRITE | UCI_FA_CREATE_ALWAYS, uci_s_au(fname, "UCITESTINFO.DAT"));
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_STATUS_OK();
 
@@ -36,15 +36,18 @@ int main(void) {
     CHECK_EQ(_res, UCI_SUCCESS);
 
     /* Reopen for reading to get file info */
-    _res = uci_dos_open(UCI_FA_READ | UCI_FA_OPEN_EXISTING, uci_s_au(fname, "UCITEST_INFO.DAT"));
+    _res = uci_dos_open(UCI_FA_READ | UCI_FA_OPEN_EXISTING, uci_s_au(fname, "UCITESTINFO.DAT"));
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_STATUS_OK();
 
     /* Get file info on the open file */
     printf("  FILE INFO...\n");
+    memset(&info, 0xFF, sizeof(info));
     _res = uci_dos_file_info(&info);
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_STATUS_OK();
+    CHECK(memcmp(info.filename, fname, strlen(fname) + 1) == 0,
+          "NAME MISMATCH");
 
     /* Verify size is 5 */
     if (info.size != 5) {
@@ -72,7 +75,7 @@ int main(void) {
     printf("  STATUS: %s\n", uci_last_status());
 
     /* Cleanup */
-    uci_dos_delete(uci_s_au(fname, "UCITEST_INFO.DAT"));
+    uci_dos_delete(uci_s_au(fname, "UCITESTINFO.DAT"));
 
     PASS();
 }
