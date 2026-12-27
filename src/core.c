@@ -88,6 +88,47 @@ bool uci_timer_expired(uci_timer_t *t) {
     return (t->elapsed_secs >= t->limit_secs);
 }
 
+static uci_err_t uci_reset_common(void) {
+    uci_timer_t timer;
+    uint8_t status;
+    uci_err_t res = UCI_SUCCESS;
+
+    if (uci_base == 0) return UCI_ERR_NO_INTERFACE;
+
+    *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
+    uci_timer_start(&timer, UCI_CMD_TIMEOUT_SECS);
+
+    /* The firmware clears the handshake late, which could wipe the next command. */
+    for (;;) {
+        status = *(volatile uint8_t *)(uci_base + 0);
+        if (status == 0xFF) {
+            res = UCI_ERR_LATCH;
+            break;
+        }
+        if (!(status & STAT_ABORT_PENDING) &&
+            (status & STAT_STATE_BITS) == STAT_STATE_IDLE) {
+            break;
+        }
+        if (uci_timer_expired(&timer)) {
+            res = UCI_ERR_TIMEOUT;
+            break;
+        }
+        {
+            volatile uint16_t delay_c;
+            for (delay_c = 0; delay_c < 250; delay_c++);
+        }
+    }
+
+    if (res == UCI_SUCCESS && (status & STAT_ERROR)) {
+        *(volatile uint8_t *)(uci_base + 0) = CTL_CLR_ERR;
+    }
+
+    uci_error_flag = false;
+    uci_last_status_buf[0] = '\0';
+    uci_dir_stream_active = false;
+    return res;
+}
+
 /* Core API */
 
 uci_err_t uci_init(void) {
@@ -106,8 +147,7 @@ uci_err_t uci_init(void) {
         return UCI_ERR_NO_INTERFACE;
     }
 
-    uci_reset();
-    return UCI_SUCCESS;
+    return uci_reset_common();
 }
 
 uint16_t uci_get_base(void) {
@@ -115,32 +155,7 @@ uint16_t uci_get_base(void) {
 }
 
 void uci_reset(void) {
-    uci_timer_t timer;
-    uint8_t status;
-    if (uci_base == 0) return;
-
-    *(volatile uint8_t *)(uci_base + 0) = CTL_ABORT;
-
-    uci_timer_start(&timer, UCI_CMD_TIMEOUT_SECS);
-    do {
-        status = *(volatile uint8_t *)(uci_base + 0);
-        if (status == 0xFF) break;
-        if ((status & STAT_STATE_BITS) != STAT_STATE_IDLE) {
-            if (uci_timer_expired(&timer)) break;
-            {
-                volatile uint16_t delay_c;
-                for (delay_c = 0; delay_c < 250; delay_c++);
-            }
-        }
-    } while ((status & STAT_STATE_BITS) != STAT_STATE_IDLE);
-
-    if (status & STAT_ERROR) {
-        *(volatile uint8_t *)(uci_base + 0) = CTL_CLR_ERR;
-    }
-
-    uci_error_flag = false;
-    uci_last_status_buf[0] = '\0';
-    uci_dir_stream_active = false;
+    (void)uci_reset_common();
 }
 
 bool uci_has_error(void) {
@@ -183,7 +198,8 @@ uci_err_t uci_start_cmd(uci_target_id_t target, uint8_t cmd) {
         if (status & STAT_ERROR) {
             *(volatile uint8_t *)(uci_base + 0) = CTL_CLR_ERR;
         }
-        if ((status & STAT_STATE_BITS) == STAT_STATE_IDLE) {
+        if (!(status & STAT_ABORT_PENDING) &&
+            (status & STAT_STATE_BITS) == STAT_STATE_IDLE) {
             break;
         }
         if ((status & STAT_STATE_BITS) == STAT_STATE_LAST) {
@@ -296,7 +312,8 @@ static uci_err_t uci_execute_cmd_v_common(uci_iov_t *iovs, uint8_t iov_count,
                 break;
             }
         } else {
-            break;
+            uci_error_flag = true;
+            return UCI_ERR_HARDWARE;
         }
     }
 

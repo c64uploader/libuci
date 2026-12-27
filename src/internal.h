@@ -36,6 +36,7 @@ extern bool     uci_dir_stream_active;
 #define CTL_ABORT       0x04
 #define CTL_CLR_ERR     0x08
 
+#define STAT_ABORT_PENDING 0x04
 #define STAT_ERROR      0x08
 #define STAT_STATE_BITS 0x30
 #define STAT_STATE_IDLE 0x00
