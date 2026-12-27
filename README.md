@@ -14,7 +14,7 @@ UCI allows C64 programs to communicate with Ultimate devices programmatically th
 
 ## Usage
 
-To use `libuci` in your project, copy the header file(s) from [`include/`](include) and the source file(s) you need from [`src/`](src) (`core.c` along with specific subsystem modules like `dos.c` or `net.c`) into your project's build setup.
+To use `libuci` in your project, copy the header file(s) from [`include/`](include) and the source file(s) you need from [`src/`](src) (`core.c` along with specific subsystem modules like `dos.c` or `net.c`) into your project's build setup. With cc65, run `make libuci-lib` and link `build/cc65/libuci.lib` instead. Programs get smaller, because only the modules they use are linked.
 
 Detailed API documentation and function comments are located in the header files:
 - [`include/uci.h`](include/uci.h): API for DOS, network, control, and SoftIEC/DMA functions.

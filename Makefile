@@ -19,6 +19,8 @@ ifeq ($(origin CC),default)
 CC        = cl65
 endif
 CC       ?= cl65
+AR = ar65
+OSCAR64  ?= oscar64
 
 # Test runner filter - pass a Go -run pattern to select tests,
 # e.g.  make test TEST_RUN=TestDOS/SetTime
@@ -31,8 +33,9 @@ TEST_BUILD_DIR = tests/build/$(COMPILER_ID)
 
 # Library sources
 LIBSRCS  = src/core.c src/codec.c src/dos.c src/net.c src/ctrl.c src/siec.c
-LIB_OBJS = $(patsubst src/%.c,$(TEST_BUILD_DIR)/lib/%.o,$(LIBSRCS))
+LIB_OBJS = $(patsubst src/%.c,tests/build/cc65/lib/%.o,$(LIBSRCS))
 HEADERS  = $(wildcard include/*.h) src/internal.h
+CC65_LIB = build/cc65/libuci.lib
 
 # Example directories (each has its own Makefile)
 EXAMPLE_DIRS := $(sort $(wildcard examples/*/))
@@ -43,14 +46,17 @@ TEST_PRGS := $(patsubst tests/c/%.c,$(TEST_BUILD_DIR)/%.prg,$(TEST_SRCS))
 TEST_OBJS := $(patsubst tests/c/%.c,$(TEST_BUILD_DIR)/%.o,$(TEST_SRCS))
 
 # Targets
-.PHONY: all build-tests examples test clean help
+.PHONY: all build-tests libuci-lib examples test size clean help
 
 ## all            Build examples and tests
 all: examples build-tests
 
 ## examples       Build only the example programs
-examples:
+examples: $(if $(IS_OSCAR),,$(CC65_LIB))
 	@set -e; for dir in $(EXAMPLE_DIRS); do $(MAKE) -C $$dir CC=$(CC); done
+
+## libuci-lib     Build libuci.lib for cc65
+libuci-lib: $(CC65_LIB)
 
 ## build-tests    Build only the test PRGs
 build-tests: $(TEST_PRGS)
@@ -62,6 +68,28 @@ ifeq ($(TEST_RUN),)
 else
 	CC="$(CC)" go -C tests/go test -v -timeout 10m -run '$(TEST_RUN)'
 endif
+
+SIZE_DIR = build/size
+SIZE_PROGRAMS = init file
+SIZE_PRGS = $(foreach p,$(SIZE_PROGRAMS), \
+	$(SIZE_DIR)/cc65/$p-all.prg $(SIZE_DIR)/cc65/$p-lib.prg \
+	$(SIZE_DIR)/oscar64/$p-O.prg $(SIZE_DIR)/oscar64/$p-Os.prg)
+
+## size           Measure small programs with both compilers
+size: $(SIZE_PRGS)
+	@printf '%-32s %12s %12s %12s %12s\n' \
+		'Program' 'cc65/all' 'cc65/lib' 'oscar64/-O' 'oscar64/-Os'
+	@for name in $(SIZE_PROGRAMS); do \
+		case $$name in \
+			init) label='Only uci_init' ;; \
+			file) label='Open, read and close a file' ;; \
+		esac; \
+		printf '%-32s %12s %12s %12s %12s\n' "$$label" \
+			"`wc -c < $(SIZE_DIR)/cc65/$$name-all.prg`" \
+			"`wc -c < $(SIZE_DIR)/cc65/$$name-lib.prg`" \
+			"`wc -c < $(SIZE_DIR)/oscar64/$$name-O.prg`" \
+			"`wc -c < $(SIZE_DIR)/oscar64/$$name-Os.prg`"; \
+	done
 
 ## clean          Remove all build artifacts
 clean:
@@ -75,19 +103,24 @@ help:
 	@grep -E '^## ' Makefile | \
 	awk '{ sub(/^## /,""); split($$0, a, "  "); target=a[1]; desc=$$0; sub(/^[^ ]+  +/,"",desc); printf "  %-16s %s\n", target, desc }'
 
-ifeq ($(IS_OSCAR),)
-# Compile library sources to .o (once, shared by all tests)
-$(LIB_OBJS): $(TEST_BUILD_DIR)/lib/%.o: src/%.c $(HEADERS)
-	@mkdir -p $(TEST_BUILD_DIR)/lib
-	$(CC) -t c64 -Iinclude -O -c -o $@ $<
+# Compile library sources once, shared by the cc65 library and make size
+$(LIB_OBJS): tests/build/cc65/lib/%.o: src/%.c $(HEADERS)
+	@mkdir -p $(dir $@)
+	cl65 -t c64 -Iinclude -O -c -o $@ $<
 
+$(CC65_LIB): $(LIB_OBJS)
+	@mkdir -p $(dir $@)
+	@rm -f $@
+	$(AR) a $@ $^
+
+ifeq ($(IS_OSCAR),)
 # Compile test sources to .o
 $(TEST_OBJS): $(TEST_BUILD_DIR)/%.o: tests/c/%.c tests/c/harness.h $(HEADERS)
 	@mkdir -p $(TEST_BUILD_DIR)
 	$(CC) -t c64 -Iinclude -O -c -o $@ $<
 
 # Link test programs
-$(TEST_PRGS): $(TEST_BUILD_DIR)/%.prg: $(TEST_BUILD_DIR)/%.o $(LIB_OBJS)
+$(TEST_PRGS): $(TEST_BUILD_DIR)/%.prg: $(TEST_BUILD_DIR)/%.o $(CC65_LIB)
 	$(CC) -t c64 -o $@ $^
 else
 # Compile test PRGs directly from sources with oscar64 (no -c option)
@@ -95,6 +128,24 @@ $(TEST_PRGS): $(TEST_BUILD_DIR)/%.prg: tests/c/%.c $(LIBSRCS) tests/c/harness.h 
 	@mkdir -p $(TEST_BUILD_DIR)
 	$(CC) -i=include -O -o=$@ $< $(LIBSRCS)
 endif
+
+# Size report
+$(SIZE_DIR)/cc65/%-all.prg: tools/size/%.c $(LIB_OBJS) $(HEADERS)
+	@mkdir -p $(dir $@)
+	cl65 -t c64 -Iinclude -O -c -o $(SIZE_DIR)/cc65/$*-all.o $<
+	cl65 -t c64 -o $@ $(SIZE_DIR)/cc65/$*-all.o $(LIB_OBJS)
+
+$(SIZE_DIR)/cc65/%-lib.prg: tools/size/%.c $(CC65_LIB)
+	@mkdir -p $(dir $@)
+	cl65 -t c64 -Iinclude -O -o $@ $< $(CC65_LIB)
+
+$(SIZE_DIR)/oscar64/%-O.prg: tools/size/%.c $(LIBSRCS) $(HEADERS)
+	@mkdir -p $(dir $@)
+	$(OSCAR64) -i=include -O -o=$@ $< $(LIBSRCS)
+
+$(SIZE_DIR)/oscar64/%-Os.prg: tools/size/%.c $(LIBSRCS) $(HEADERS)
+	@mkdir -p $(dir $@)
+	$(OSCAR64) -i=include -Os -o=$@ $< $(LIBSRCS)
 
 ## list-tests     Show available test names for TEST_RUN=
 list-tests:

@@ -11,18 +11,22 @@ BUILD    = build/$(COMPILER_ID)
 SRCS     = main.c http_client.c json.c $(LIBUCI)/src/core.c $(LIBUCI)/src/codec.c $(LIBUCI)/src/net.c
 HEADERS  = $(wildcard *.h) $(wildcard $(LIBUCI)/include/*.h) $(LIBUCI)/src/internal.h
 PRG      = $(BUILD)/02_http_client.prg
+LIBUCI_LIB = $(LIBUCI)/build/cc65/libuci.lib
 C64U    ?= c64u
 
 .PHONY: all run clean
 
 all: $(PRG)
 
-$(PRG): $(SRCS) $(HEADERS) | $(BUILD)
+$(PRG): $(SRCS) $(HEADERS) $(if $(IS_OSCAR),,$(LIBUCI_LIB)) | $(BUILD)
 ifeq ($(IS_OSCAR),)
-	$(CC) -t c64 -I. -I$(LIBUCI)/include -O -o $@ $(SRCS)
+	$(CC) -t c64 -I. -I$(LIBUCI)/include -O -o $@ $(filter-out $(LIBUCI)/src/%,$(SRCS)) $(LIBUCI_LIB)
 else
-	$(CC) -i=. -i=$(LIBUCI)/include -O -o=$@ $(SRCS)
+	$(CC) -i=. -i=$(LIBUCI)/include -Os -o=$@ $(SRCS)
 endif
+
+$(LIBUCI_LIB): $(HEADERS) $(wildcard $(LIBUCI)/src/*.c)
+	$(MAKE) -C $(LIBUCI) libuci-lib
 
 $(BUILD):
 	mkdir -p $(BUILD)
