@@ -150,6 +150,21 @@ uci_err_t uci_init(void) {
     return uci_reset_common();
 }
 
+uci_err_t uci_init_wait(uint8_t timeout_secs) {
+    uci_timer_t timer;
+    uci_err_t res;
+
+    uci_timer_start(&timer, timeout_secs);
+    for (;;) {
+        res = uci_init();
+        if (res != UCI_ERR_NO_INTERFACE || uci_timer_expired(&timer)) return res;
+
+        /* Ask the firmware to switch the interface on. */
+        *(volatile uint8_t *)0xD038 = 0xAB;
+        *(volatile uint8_t *)0xD036 = 0xCD;
+    }
+}
+
 uint16_t uci_get_base(void) {
     return uci_base;
 }

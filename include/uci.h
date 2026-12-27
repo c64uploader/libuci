@@ -133,6 +133,17 @@ typedef struct {
 /* Call once at startup. Detects the device and prepares the library. */
 uci_err_t uci_init(void);
 
+/* Like uci_init, but keeps looking for the device for about timeout_secs.
+ *
+ * Use it when the C64 may start before the Ultimate is ready. If the command
+ * interface is off in the menu, this also switches it on. That needs a
+ * C64 Ultimate or Ultimate 64 with firmware 3.15 or later.
+ *
+ * Returns UCI_ERR_NO_INTERFACE if the device is not found in time. With a
+ * timeout of 0 it looks once and switches nothing on.
+ */
+uci_err_t uci_init_wait(uint8_t timeout_secs);
+
 /* Returns the memory address used to talk to the device (0 if not found). */
 uint16_t uci_get_base(void);
 
