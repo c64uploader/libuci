@@ -2,6 +2,7 @@ package libuci_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -181,6 +182,54 @@ func deleteDeviceFile(path string) error {
 		return fmt.Errorf("FTP delete %s: %w", path, err)
 	}
 	return nil
+}
+
+// go-ultimate expects "softiec", while firmware 1.1.0 names this entry "IEC Drive".
+func softIECPath(ctx context.Context) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		"http://"+getDeviceAddress()+"/v1/drives", nil)
+	if err != nil {
+		return "", err
+	}
+	if pw := os.Getenv("C64U_PASSWORD"); pw != "" {
+		req.Header.Set("X-Password", pw)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("read drives: HTTP %d", resp.StatusCode)
+	}
+
+	var result struct {
+		Drives []struct {
+			IEC *struct {
+				Enabled    bool `json:"enabled"`
+				Partitions []struct {
+					Path string `json:"path"`
+				} `json:"partitions"`
+			} `json:"IEC Drive"`
+		} `json:"drives"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return "", fmt.Errorf("decode drives: %w", err)
+	}
+	for _, drive := range result.Drives {
+		iec := drive.IEC
+		if iec == nil {
+			continue
+		}
+		if !iec.Enabled {
+			return "", nil
+		}
+		if len(iec.Partitions) == 0 || iec.Partitions[0].Path == "" {
+			return "", fmt.Errorf("IEC Drive has no partition path")
+		}
+		return iec.Partitions[0].Path, nil
+	}
+	return "", nil
 }
 
 func parseIP(s string) []byte {

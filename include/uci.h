@@ -510,19 +510,18 @@ uci_err_t uci_siec_close_dir(void);
 
 /* Set up a file load: open the file and read the PRG header.
  *
- * Returns the start address (from the header, or load_addr if non-zero)
- * in *start_addr.  No data is transferred to C64 RAM yet.
+ * Returns the actual start address in *start_addr. No data is transferred
+ * to C64 RAM yet.
  *
  * Call uci_siec_load_ex next to perform the DMA transfer.  The split
  * exists because the DMA halts the C64 CPU, so the caller needs the
  * target address before the transfer begins - to avoid overwriting its
  * own code, set up BASIC pointers, or chain multiple loads.
  *
- * sec_addr   - Secondary address (UCI_SEC_LOAD, etc.). 0 = use PRG header address
- *              unless load_addr overrides it.
+ * sec_addr   - 0 = load at load_addr. Other values load at the address in
+ *              the PRG header and ignore load_addr.
  * verify     - If true, verify instead of load.
- * load_addr  - Override address for loading.  0 = use the 2-byte PRG
- *              header.  Non-zero = load at this address instead.
+ * load_addr  - Address to load at, or 0 for the address in the PRG header.
  * end_addr   - End address limit (not currently enforced by firmware;
  *              pass 0).
  * filename   - Uppercase ASCII path (e.g. "/TEMP/FILE.PRG").
@@ -550,7 +549,8 @@ uci_err_t uci_siec_load_ex(uci_sec_addr_t sec_addr, bool verify, uint16_t *end_a
  * sec_addr  - Secondary address (UCI_SEC_SAVE, etc.).
  * start_addr - Start address of data to save.
  * end_addr   - End address of data to save.
- * filename   - Uppercase ASCII.  Prefix with '@' to overwrite.
+ * filename   - Uppercase ASCII.  Prefix with "@:" to replace an existing
+ *              file.  Firmware 1.1.0 refuses the prefix for a new file.
  */
 uci_err_t uci_siec_save(bool verify, uci_sec_addr_t sec_addr,
                        uint16_t start_addr, uint16_t end_addr,

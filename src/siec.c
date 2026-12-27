@@ -81,10 +81,12 @@ uci_err_t uci_siec_load_su(uci_sec_addr_t sec_addr, bool verify, uint16_t load_a
     uint8_t reply[2];
     uint16_t reply_len;
     uci_err_t res;
+    bool use_header;
 
     res = uci_start_cmd(UCI_TARGET_SOFTIEC, SIEC_CMD_LOAD_SU);
     if (res != UCI_SUCCESS) return res;
-    uci_write_cmd_byte((uint8_t)sec_addr);
+    use_header = (sec_addr != 0 || load_addr == 0);
+    uci_write_cmd_byte(use_header ? 1 : 0);
     uci_write_cmd_byte(verify ? 1 : 0);
     uci_write_cmd_byte(load_addr & 0xFF);
     uci_write_cmd_byte((load_addr >> 8) & 0xFF);
@@ -94,17 +96,20 @@ uci_err_t uci_siec_load_su(uci_sec_addr_t sec_addr, bool verify, uint16_t load_a
 
     res = uci_execute_cmd_raw(reply, sizeof(reply), &reply_len);
     if (res != UCI_SUCCESS) return res;
-    res = siec_status_to_error();
-    if (res != UCI_SUCCESS) return res;
-    if (start_addr && reply_len >= 2) {
-        *start_addr = (uint16_t)reply[0] | ((uint16_t)reply[1] << 8);
+    /* Firmware 1.1.0 follows the address with an empty block and another status. */
+    if (reply_len < 2) {
+        res = siec_status_to_error();
+        return (res == UCI_SUCCESS) ? UCI_ERR_HARDWARE : res;
+    }
+    if (start_addr) {
+        *start_addr = use_header
+            ? ((uint16_t)reply[0] | ((uint16_t)reply[1] << 8))
+            : load_addr;
     }
     return UCI_SUCCESS;
 }
 
 uci_err_t uci_siec_load_ex(uci_sec_addr_t sec_addr, bool verify, uint16_t *end_addr) {
-    uint8_t reply[3];
-    uint16_t reply_len;
     uci_err_t res;
 
     res = uci_start_cmd(UCI_TARGET_SOFTIEC, SIEC_CMD_LOAD_EX);
@@ -112,12 +117,13 @@ uci_err_t uci_siec_load_ex(uci_sec_addr_t sec_addr, bool verify, uint16_t *end_a
     uci_write_cmd_byte((uint8_t)sec_addr);
     uci_write_cmd_byte(verify ? 1 : 0);
 
-    res = uci_execute_cmd_raw(reply, sizeof(reply), &reply_len);
+    res = uci_execute_cmd_raw(NULL, 0, NULL);
     if (res != UCI_SUCCESS) return res;
     res = siec_status_to_error();
     if (res != UCI_SUCCESS) return res;
-    if (!verify && end_addr && reply_len >= 3) {
-        *end_addr = (uint16_t)reply[1] | ((uint16_t)reply[2] << 8);
+    if (!verify && end_addr) {
+        *end_addr = (uint16_t)(uint8_t)uci_last_status_buf[1] |
+                    ((uint16_t)(uint8_t)uci_last_status_buf[2] << 8);
     }
     return UCI_SUCCESS;
 }
@@ -129,11 +135,9 @@ uci_err_t uci_siec_load_ex(uci_sec_addr_t sec_addr, bool verify, uint16_t *end_a
  * explicitly CD'd into the D64 image using the command channel (secondary address 15)
  * by sending "CD:<path_to_d64>".
  *
- * If the target file already exists on the filesystem/disk image, the save command
- * will fail with SIEC_STATUS_SAVE_ERROR (0x02). To overwrite an existing file,
- * prefix the filename with '@' (e.g. "@UCITEST"), which is the standard Commodore
- * DOS replace syntax. The firmware translates this prefix into FA_CREATE_ALWAYS
- * write flags to successfully overwrite the file.
+ * Saving over an existing file fails with SIEC_STATUS_SAVE_ERROR (0x02) unless
+ * the name starts with "@:", the Commodore DOS replace syntax.  Firmware 1.1.0
+ * accepts that prefix only when the file exists.
  */
 uci_err_t uci_siec_save(bool verify, uci_sec_addr_t sec_addr,
                        uint16_t start_addr, uint16_t end_addr,

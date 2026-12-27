@@ -3,6 +3,7 @@ package libuci_test
 import (
 	"context"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -176,23 +177,42 @@ func TestCtrl(t *testing.T) {
 
 func TestSoftIEC(t *testing.T) {
 	t.Run("Identify", func(t *testing.T) { runC64Test(t, "test_siec_identify.prg", nil) })
-	t.Run("OpenClose", func(t *testing.T) { runC64Test(t, "test_siec_open_close.prg", setupSiecDisk) })
-	t.Run("Load", func(t *testing.T) { runC64Test(t, "test_siec_load.prg", setupSiecDisk) })
-	t.Run("Save", func(t *testing.T) { runC64Test(t, "test_siec_save.prg", setupSiecDisk) })
-	t.Run("ChkinChrin", func(t *testing.T) { runC64Test(t, "test_siec_chkin_chrin.prg", setupSiecDisk) })
-	t.Run("ChkoutChrout", func(t *testing.T) { runC64Test(t, "test_siec_chkout_chrout.prg", setupSiecDisk) })
+	t.Run("OpenClose", func(t *testing.T) {
+		runC64Test(t, "test_siec_open_close.prg", setupSoftIECFile("UCITESTOPEN.PRG"))
+	})
+	t.Run("Load", func(t *testing.T) {
+		runC64Test(t, "test_siec_load.prg", setupSoftIECFile("UCITESTLOAD.PRG"))
+	})
+	t.Run("Save", func(t *testing.T) {
+		runC64Test(t, "test_siec_save.prg", setupSoftIECFile("UCITESTSAVE.PRG"))
+	})
+	t.Run("ChkinChrin", func(t *testing.T) {
+		runC64Test(t, "test_siec_chkin_chrin.prg", setupSoftIECFile("UCITESTCHKIN.PRG"))
+	})
+	t.Run("ChkoutChrout", func(t *testing.T) {
+		runC64Test(t, "test_siec_chkout_chrout.prg", setupSoftIECFile("UCITESTOUT.SEQ"))
+	})
 }
 
-func setupSiecDisk(t *testing.T) ([]byte, func()) {
-	ctx := setupCtx(t)
-	drives, err := testClient.Drives.List(ctx)
-	if err != nil {
-		t.Fatalf("get drive state: %v", err)
+func setupSoftIECFile(name string) func(*testing.T) ([]byte, func()) {
+	return func(t *testing.T) ([]byte, func()) {
+		root, err := softIECPath(setupCtx(t))
+		if err != nil {
+			t.Fatalf("get IEC Drive: %v", err)
+		}
+		if root == "" {
+			t.Skip("SoftIEC drive is disabled")
+		}
+		file := path.Join(root, name)
+		if err := deleteDeviceFile(file); err != nil {
+			t.Fatalf("clean up %s: %v", name, err)
+		}
+		return nil, func() {
+			if err := deleteDeviceFile(file); err != nil {
+				t.Errorf("clean up %s: %v", name, err)
+			}
+		}
 	}
-	if drives.SoftIEC == nil || !drives.SoftIEC.Enabled {
-		t.Skip("SoftIEC drive is disabled")
-	}
-	return setupDisk(t)
 }
 
 func setupDisk(t *testing.T) ([]byte, func()) {
