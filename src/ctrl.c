@@ -76,40 +76,30 @@ uci_err_t uci_ctrl_disable_disk_b(void) {
     return uci_execute_cmd(NULL, 0, NULL);
 }
 
-uci_err_t uci_ctrl_disk_a_power(bool *powered_on) {
-    char temp[8];
+static uci_err_t uci_ctrl_disk_power(uint8_t cmd, bool *powered_on) {
+    uint8_t reply[2];
     uint16_t reply_len;
     uci_err_t res;
 
-    res = uci_start_cmd(UCI_TARGET_CONTROL, CTRL_CMD_DISK_A_POWER);
+    res = uci_start_cmd(UCI_TARGET_CONTROL, cmd);
     if (res != UCI_SUCCESS) return res;
 
-    res = uci_execute_cmd((uint8_t *)temp, sizeof(temp) - 1, &reply_len);
-    if (res == UCI_SUCCESS && reply_len >= 2) {
-        temp[reply_len] = '\0';
-        if (powered_on) {
-            *powered_on = (temp[0] == 'o' && temp[1] == 'n');
-        }
+    res = uci_execute_cmd(reply, sizeof(reply), &reply_len);
+    if (res != UCI_SUCCESS) return res;
+    if (reply_len < 2) return UCI_ERR_PARAM;
+    if (powered_on) {
+        /* cc65 character literals are PETSCII, but the reply is ASCII. */
+        *powered_on = (reply[0] == 0x6F && reply[1] == 0x6E);
     }
-    return res;
+    return UCI_SUCCESS;
+}
+
+uci_err_t uci_ctrl_disk_a_power(bool *powered_on) {
+    return uci_ctrl_disk_power(CTRL_CMD_DISK_A_POWER, powered_on);
 }
 
 uci_err_t uci_ctrl_disk_b_power(bool *powered_on) {
-    char temp[8];
-    uint16_t reply_len;
-    uci_err_t res;
-
-    res = uci_start_cmd(UCI_TARGET_CONTROL, CTRL_CMD_DISK_B_POWER);
-    if (res != UCI_SUCCESS) return res;
-
-    res = uci_execute_cmd((uint8_t *)temp, sizeof(temp) - 1, &reply_len);
-    if (res == UCI_SUCCESS && reply_len >= 2) {
-        temp[reply_len] = '\0';
-        if (powered_on) {
-            *powered_on = (temp[0] == 'o' && temp[1] == 'n');
-        }
-    }
-    return res;
+    return uci_ctrl_disk_power(CTRL_CMD_DISK_B_POWER, powered_on);
 }
 
 uci_err_t uci_ctrl_get_hwinfo(uci_hwinfo_dev_t device, char *buf, uint16_t max_len) {

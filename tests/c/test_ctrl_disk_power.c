@@ -20,21 +20,12 @@ int main(void) {
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_STATUS_OK();
 
-    /* powered should be 0 or 1 (not garbage) */
-    if (powered != 0 && powered != 1) {
-        FAIL("DATA_MISMATCH");
-    }
-
     /* Query drive B power state */
     printf("  DRIVE B POWER...\n");
     _res = uci_ctrl_disk_b_power(&powered);
     printf("  DRIVE B: %d\n", powered);
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_STATUS_OK();
-
-    if (powered != 0 && powered != 1) {
-        FAIL("DATA_MISMATCH");
-    }
 
     PASS();
 }

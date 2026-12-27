@@ -23,6 +23,7 @@ int main(void) {
     _res = uci_ctrl_disk_a_power(&powered);
     printf("  A POWER: %d\n", powered);
     CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK(powered, "A NOT ON");
 
     /* Disable drive A */
     printf("  DISABLE A...\n");
@@ -34,6 +35,7 @@ int main(void) {
     _res = uci_ctrl_disk_a_power(&powered);
     printf("  A POWER: %d\n", powered);
     CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK(!powered, "A NOT OFF");
 
     /* Enable drive B */
     printf("  ENABLE B...\n");
@@ -44,6 +46,7 @@ int main(void) {
     _res = uci_ctrl_disk_b_power(&powered);
     printf("  B POWER: %d\n", powered);
     CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK(powered, "B NOT ON");
 
     /* Disable drive B */
     printf("  DISABLE B...\n");
@@ -54,6 +57,7 @@ int main(void) {
     _res = uci_ctrl_disk_b_power(&powered);
     printf("  B POWER: %d\n", powered);
     CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK(!powered, "B NOT OFF");
 
     /* Restore drive A to enabled state */
     uci_ctrl_enable_disk_a();
