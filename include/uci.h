@@ -111,13 +111,13 @@ typedef struct {
     uint8_t  type;
     uint8_t  iec_addr;
     uint8_t  power;
-    bool     is_drive;
+    bool     is_drive; /* Same as power. */
 } uci_drive_entry_t;
 
 /* RAMDisk Entry */
 typedef struct {
     uint8_t type;
-    uint8_t size_mb;
+    uint8_t size_mb; /* In units of 64 KB, not MB. */
 } uci_ramdisk_entry_t;
 
 /* SoftIEC Directory Entry */
@@ -230,7 +230,7 @@ uci_err_t uci_dos_rename(const char *oldname, const char *newname);
 /* Copy a file from src to dest.
  *
  * src  - Uppercase ASCII source path.
- * dest - Uppercase ASCII destination path.
+ * dest - Absolute path of an existing directory. The file keeps its name.
  */
 uci_err_t uci_dos_copy(const char *src, const char *dest);
 
@@ -340,11 +340,11 @@ uci_err_t uci_dos_copy_home_path(char *buf, uint16_t max_len);
  */
 uci_err_t uci_net_identify(char *buf, uint16_t max_len);
 
-/* How many network interfaces are available, and their names.
+/* How many network interfaces are available.
  *
- * count    - Receives the number of interfaces.
- * names    - Receives ASCII interface names from firmware.
- * max_len  - Size of names.
+ * count     - Receives the number of interfaces.
+ * names     - Receives an empty string; the firmware has no names to return.
+ * names_max - Size of names.
  */
 uci_err_t uci_net_get_interface_count(uint8_t *count, char *names, uint16_t names_max);
 
@@ -442,10 +442,10 @@ uci_err_t uci_ctrl_get_sid_info(uci_sid_info_t *info);
 
 /* Get info about virtual disk drives.
  *
- * effective_id - Drive selector (UCI_DRIVE_8..UCI_DRIVE_11, or UCI_DRIVE_DEFAULT).
+ * effective_id - 0 for current IEC addresses, non-zero for effective ones.
  * entries      - Receives parsed drive entries.
  * max_entries  - Maximum number of entries to store in entries array.
- * out_count    - Receives actual drive count available.
+ * out_count    - Receives the number of entries stored.
  */
 uci_err_t uci_ctrl_get_drvinfo(uci_drive_t effective_id,
                              uci_drive_entry_t *entries, uint8_t max_entries, uint8_t *out_count);
@@ -479,7 +479,7 @@ uci_err_t uci_ctrl_disk_b_power(bool *powered_on);
 
 /* EasyFlash / RAMDisk */
 
-/* Erase one sector of an EasyFlash cartridge (8 KB, filled with 0xFF).
+/* Erase 64 KB of EasyFlash: 8 banks of 8 KB, filled with 0xFF.
  *
  * bank_info - Bits 3-5 pick the bank (0-7).
  * base_addr - Bit 5 set = high ROM ($A000), clear = low ROM ($8000).
@@ -531,7 +531,8 @@ uci_err_t uci_siec_close_dir(void);
  * load_addr  - Address to load at, or 0 for the address in the PRG header.
  * end_addr   - End address limit (not currently enforced by firmware;
  *              pass 0).
- * filename   - Uppercase ASCII path (e.g. "/TEMP/FILE.PRG").
+ * filename   - Uppercase ASCII path (e.g. "/TEMP/FILE.PRG"). Firmware 3.15
+ *              and later expects a colon before the name ("/TEMP:FILE.PRG").
  * start_addr - Receives the actual start address.
  */
 uci_err_t uci_siec_load_su(uci_sec_addr_t sec_addr, bool verify, uint16_t load_addr,
@@ -552,7 +553,7 @@ uci_err_t uci_siec_load_ex(uci_sec_addr_t sec_addr, bool verify, uint16_t *end_a
 
 /* Save a block of memory to a file.
  *
- * verify    - If true, verify after saving.
+ * verify    - Ignored by the firmware.
  * sec_addr  - Secondary address (UCI_SEC_SAVE, etc.).
  * start_addr - Start address of data to save.
  * end_addr   - End address of data to save.
@@ -565,8 +566,10 @@ uci_err_t uci_siec_save(bool verify, uci_sec_addr_t sec_addr,
 
 /* Open a file on the virtual drive.
  *
+ * Succeeds even if the file is missing; reading it then returns no data.
+ *
  * sec_addr - Secondary address (UCI_SEC_DIR for directory, etc.).
- * filename - Uppercase ASCII.
+ * filename - Uppercase ASCII. Same path rules as uci_siec_load_su.
  */
 uci_err_t uci_siec_open(uci_sec_addr_t sec_addr, const char *filename);
 

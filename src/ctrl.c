@@ -140,7 +140,8 @@ uci_err_t uci_ctrl_get_drvinfo(uci_drive_t effective_id,
     uci_err_t res;
     uint8_t count, i, ofs;
 
-    if (out_count) *out_count = 0;
+    if (!entries || !out_count) return UCI_ERR_PARAM;
+    *out_count = 0;
     res = uci_start_cmd(UCI_TARGET_CONTROL, CTRL_CMD_GET_DRVINFO);
     if (res != UCI_SUCCESS) return res;
     uci_write_cmd_byte((uint8_t)effective_id);
@@ -148,19 +149,18 @@ uci_err_t uci_ctrl_get_drvinfo(uci_drive_t effective_id,
     if (res != UCI_SUCCESS) return res;
     if (reply_len < 1) return uci_fail(UCI_ERR_HARDWARE);
 
-    count = raw[0];
-    if (out_count) *out_count = count;
+    /* Firmware 1.1.0 counts IEC devices that it leaves out of the reply. */
+    count = (uint8_t)((reply_len - 1) / 3);
+    if (count > raw[0]) count = raw[0];
+    if (count > max_entries) count = max_entries;
+    *out_count = count;
 
-    if (entries && max_entries > 0) {
-        uint8_t to_copy = (count < max_entries) ? count : max_entries;
-        for (i = 0; i < to_copy; i++) {
-            ofs = 1 + i * 3;
-            if (ofs + 2 >= reply_len) break;
-            entries[i].type = raw[ofs];
-            entries[i].iec_addr = raw[ofs + 1];
-            entries[i].power = raw[ofs + 2];
-            entries[i].is_drive = (raw[ofs + 2] != 0);
-        }
+    for (i = 0; i < count; i++) {
+        ofs = 1 + i * 3;
+        entries[i].type = raw[ofs];
+        entries[i].iec_addr = raw[ofs + 1];
+        entries[i].power = raw[ofs + 2];
+        entries[i].is_drive = (raw[ofs + 2] != 0);
     }
     return UCI_SUCCESS;
 }

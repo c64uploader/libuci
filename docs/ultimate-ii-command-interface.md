@@ -611,7 +611,7 @@ Status:   "00,OK"
 ```
 Command:  [0x03, 0x02]
 Length:   2 bytes
-Reply:    [count(1 byte), name1\0, name2\0, ...] (count followed by null-terminated interface name strings)
+Reply:    [count(1 byte)]
 Status:   "00,OK"
 ```
 
@@ -1021,21 +1021,23 @@ Notes:    Executes the actual file load/verify operation on the channel prepared
 ```
 Command:  [0x05, 0x12, verify_flag, secondary_addr, start_addr_lo, start_addr_hi, end_addr_lo, end_addr_hi, filename...]
 Length:   8+ bytes
+          - verify_flag: Ignored by the firmware.
 Reply:    Empty
 Status:   \x00 (binary OK) or \x02 (binary Save error)
 ```
 **Caveats & Behavior:**
 - **Filesystem Pathing**: SoftIEC commands operate directly on the host FAT partition (e.g. `/usb0/`) by default. They do *not* automatically follow emulated drive mounts (like disk images mounted on drive 8) unless the SoftIEC partition has been CD'd into the D64 image first using the command channel (secondary address 15) with `CD:<path_to_d64>`.
 - **Filename Case Sensitivity**: When writing to the host FAT partition, uppercase PETSCII filenames are converted to lowercase ASCII filenames (e.g., `"UCITEST"` becomes `"ucitest.prg"`).
-- **File Overwriting**: If the destination file already exists, the save operation will fail with a Save error (`\x02`), representing `FILE EXISTS` (FatFs `FR_EXIST`). To overwrite an existing file, prefix the filename with `@` (e.g. `"@UCITEST"`), which is the standard Commodore replace syntax. This directs the firmware to open the file with write-and-replace flags (`FA_WRITE | FA_CREATE_ALWAYS`).
+- **File Overwriting**: If the file already exists, the save fails with a Save error (`\x02`). Prefix the name with `@:` to replace it (e.g. `"@:UCITEST"`). Firmware 1.1.0 refuses the prefix for a new file.
 
 
 #### **0x13 - SOFTIEC_CMD_OPEN**
 ```
 Command:  [0x05, 0x13, secondary_addr, unused, filename...]
 Length:   4+ bytes
+          - filename: Firmware 3.15 and later expects a colon between directory and name, e.g. "/TEMP:FILE.PRG".
 Reply:    Empty
-Status:   Empty (0-length status)
+Status:   Empty (0-length status), also when the file is missing. Reading it then returns no data.
 ```
 
 #### **0x14 - SOFTIEC_CMD_CLOSE**
