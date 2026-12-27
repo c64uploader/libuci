@@ -30,6 +30,19 @@ static bool probe_uci_base(uint16_t base) {
     return (val == 0xC9 || val == 0x49);
 }
 
+static bool find_uci_base(void) {
+    if (probe_uci_base(0xDF1C)) {
+        uci_base = 0xDF1C;
+    } else if (probe_uci_base(0xDE1C)) {
+        uci_base = 0xDE1C;
+    } else if (probe_uci_base(0xDFFC)) {
+        uci_base = 0xDFFC;
+    } else {
+        uci_base = 0;
+    }
+    return uci_base != 0;
+}
+
 static uint8_t uci_parse_text_status_code(const char *status) {
     if (!status) return 255;
     if (status[0] < '0' || status[0] > '9') return 255;
@@ -132,37 +145,21 @@ static uci_err_t uci_reset_common(void) {
 /* Core API */
 
 uci_err_t uci_init(void) {
+    uci_timer_t timer;
+
     uci_error_flag = false;
     uci_last_status_buf[0] = '\0';
     uci_dir_stream_active = false;
 
-    if (probe_uci_base(0xDF1C)) {
-        uci_base = 0xDF1C;
-    } else if (probe_uci_base(0xDE1C)) {
-        uci_base = 0xDE1C;
-    } else if (probe_uci_base(0xDFFC)) {
-        uci_base = 0xDFFC;
-    } else {
-        uci_base = 0;
-        return uci_fail(UCI_ERR_NO_INTERFACE);
-    }
-
-    return uci_reset_common();
-}
-
-uci_err_t uci_init_wait(uint8_t timeout_secs) {
-    uci_timer_t timer;
-    uci_err_t res;
-
-    uci_timer_start(&timer, timeout_secs);
-    for (;;) {
-        res = uci_init();
-        if (res != UCI_ERR_NO_INTERFACE || uci_timer_expired(&timer)) return res;
+    uci_timer_start(&timer, UCI_INIT_TIMEOUT_SECS);
+    while (!find_uci_base()) {
+        if (uci_timer_expired(&timer)) return uci_fail(UCI_ERR_NO_INTERFACE);
 
         /* Ask the firmware to switch the interface on. */
         *(volatile uint8_t *)0xD038 = 0xAB;
         *(volatile uint8_t *)0xD036 = 0xCD;
     }
+    return uci_reset_common();
 }
 
 uint16_t uci_get_base(void) {

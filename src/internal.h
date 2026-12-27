@@ -55,6 +55,7 @@ extern bool     uci_dir_stream_active;
 #define UCI_NET_READ_MAX      (UCI_REPLY_BUF_MAX - 2U) /* after the length prefix */
 
 #define UCI_POLL_LIMIT        60000U
+#define UCI_INIT_TIMEOUT_SECS 2
 #define UCI_CMD_TIMEOUT_SECS  20
 #define UCI_READ_TIMEOUT_SECS 10
 
