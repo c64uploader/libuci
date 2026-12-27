@@ -15,10 +15,9 @@ int main(void) {
 
     TEST("CTRL DRVINFO");
 
-    /* effective_id=0: get current drive info */
-    printf("  DRVINFO EFFECTIVE-ID=0...\n");
+    printf("  CURRENT ADDRESSES...\n");
     memset(entries, 0xFF, sizeof(entries));
-    _res = uci_ctrl_get_drvinfo(0, entries, 4, &count);
+    _res = uci_ctrl_get_drvinfo(false, entries, 4, &count);
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_STATUS_OK();
 
@@ -31,14 +30,19 @@ int main(void) {
         CHECK(entries[i].power <= 1, "BAD POWER");
     }
 
+    printf("  EFFECTIVE ADDRESSES...\n");
+    _res = uci_ctrl_get_drvinfo(true, entries, 4, &count);
+    CHECK_EQ(_res, UCI_SUCCESS);
+    CHECK(count > 0, "NO ENTRIES");
+
     memset(entries, 0xFF, sizeof(entries));
-    _res = uci_ctrl_get_drvinfo(0, entries, 1, &count);
+    _res = uci_ctrl_get_drvinfo(false, entries, 1, &count);
     CHECK_EQ(_res, UCI_SUCCESS);
     CHECK_EQ(count, 1);
     CHECK(entries[1].power == 0xFF, "SECOND TOUCHED");
 
-    CHECK_EQ(uci_ctrl_get_drvinfo(0, NULL, 1, &count), UCI_ERR_PARAM);
-    CHECK_EQ(uci_ctrl_get_drvinfo(0, entries, 1, NULL), UCI_ERR_PARAM);
+    CHECK_EQ(uci_ctrl_get_drvinfo(false, NULL, 1, &count), UCI_ERR_PARAM);
+    CHECK_EQ(uci_ctrl_get_drvinfo(false, entries, 1, NULL), UCI_ERR_PARAM);
 
     PASS();
 }

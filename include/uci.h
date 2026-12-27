@@ -111,7 +111,6 @@ typedef struct {
     uint8_t  type;
     uint8_t  iec_addr;
     uint8_t  power;
-    bool     is_drive; /* Same as power. */
 } uci_drive_entry_t;
 
 /* RAMDisk Entry */
@@ -453,13 +452,13 @@ uci_err_t uci_ctrl_get_sid_info(uci_sid_info_t *info);
 
 /* Get info about virtual disk drives.
  *
- * effective_id - 0 for current IEC addresses, non-zero for effective ones.
- * entries      - Receives parsed drive entries.
- * max_entries  - Maximum number of entries to store in entries array.
- * out_count    - Receives the number of entries stored.
+ * effective   - True for effective IEC addresses, false for current ones.
+ * entries     - Receives parsed drive entries.
+ * max_entries - Maximum number of entries to store in entries array.
+ * out_count   - Receives the number of entries stored.
  */
-uci_err_t uci_ctrl_get_drvinfo(uci_drive_t effective_id,
-                             uci_drive_entry_t *entries, uint8_t max_entries, uint8_t *out_count);
+uci_err_t uci_ctrl_get_drvinfo(bool effective, uci_drive_entry_t *entries,
+                               uint8_t max_entries, uint8_t *out_count);
 
 /* Reboot the Ultimate device. */
 uci_err_t uci_ctrl_reboot(void);

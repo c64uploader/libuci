@@ -43,7 +43,7 @@ int main(void) {
     }
 
     /* Step 1: Query available virtual drive units */
-    if (uci_ctrl_get_drvinfo(0, drives, 4, &drv_count) == UCI_SUCCESS) {
+    if (uci_ctrl_get_drvinfo(false, drives, 4, &drv_count) == UCI_SUCCESS) {
         printf("VIRTUAL DRIVES DETECTED: %d\n", drv_count);
     }
 

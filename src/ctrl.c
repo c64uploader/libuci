@@ -133,8 +133,8 @@ uci_err_t uci_ctrl_get_sid_info(uci_sid_info_t *info) {
     return UCI_SUCCESS;
 }
 
-uci_err_t uci_ctrl_get_drvinfo(uci_drive_t effective_id,
-                             uci_drive_entry_t *entries, uint8_t max_entries, uint8_t *out_count) {
+uci_err_t uci_ctrl_get_drvinfo(bool effective, uci_drive_entry_t *entries,
+                               uint8_t max_entries, uint8_t *out_count) {
     uint8_t raw[64];
     uint16_t reply_len;
     uci_err_t res;
@@ -144,7 +144,7 @@ uci_err_t uci_ctrl_get_drvinfo(uci_drive_t effective_id,
     *out_count = 0;
     res = uci_start_cmd(UCI_TARGET_CONTROL, CTRL_CMD_GET_DRVINFO);
     if (res != UCI_SUCCESS) return res;
-    uci_write_cmd_byte((uint8_t)effective_id);
+    uci_write_cmd_byte(effective ? 1 : 0);
     res = uci_execute_cmd(raw, sizeof(raw), &reply_len);
     if (res != UCI_SUCCESS) return res;
     if (reply_len < 1) return uci_fail(UCI_ERR_HARDWARE);
@@ -160,7 +160,6 @@ uci_err_t uci_ctrl_get_drvinfo(uci_drive_t effective_id,
         entries[i].type = raw[ofs];
         entries[i].iec_addr = raw[ofs + 1];
         entries[i].power = raw[ofs + 2];
-        entries[i].is_drive = (raw[ofs + 2] != 0);
     }
     return UCI_SUCCESS;
 }
